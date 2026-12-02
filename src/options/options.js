@@ -238,7 +238,7 @@
     save();
   });
 
-  for (const key of ['effects', 'moments', 'reactToTyping', 'reactToUser', 'reactToLimit', 'useKeywords', 'hideTag', 'showLabel', 'debug']) {
+  for (const key of ['effects', 'puppet', 'reactToTyping', 'reactToUser', 'reactToLimit', 'useKeywords', 'hideTag', 'showLabel', 'debug']) {
     $(key).checked = !!settings[key];
     $(key).addEventListener('change', (e) => { settings[key] = e.target.checked; save(); });
   }
@@ -265,15 +265,6 @@
       avatar.setThinking(false);
       avatar.setEmotion('neutro');
     }, 3000);
-  });
-  // mostra um momento de cada vez, na ordem do pack
-  let nextMoment = 0;
-  $('dance').addEventListener('click', () => {
-    const names = avatar.momentNames;
-    if (!names.length) return;
-    avatar.wake(true);
-    avatar.stopMoment();
-    setTimeout(() => avatar.playMoment(names[nextMoment++ % names.length]), avatar.inMoment ? 400 : 0);
   });
   $('nap').addEventListener('click', () => {
     avatar.sleep();

@@ -1,1 +1,1 @@
-﻿window.SAVA_VERSION = '0.9.0';
+﻿window.SAVA_VERSION = '0.10.0';

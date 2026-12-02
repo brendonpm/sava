@@ -93,7 +93,7 @@ if (Test-Path $site) {
   foreach ($rel in @(
       'src\shared\settings.js', 'src\shared\i18n.js', 'src\shared\instruction.js',
       'src\emotion\emotions.js', 'src\emotion\detect.js',
-      'src\avatar\sprite-pack.js', 'src\avatar\avatar.js')) {
+      'src\avatar\sprite-pack.js', 'src\avatar\puppet.js', 'src\avatar\avatar.js')) {
     $dst = Join-Path $app $rel
     New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
     Copy-Item (Join-Path $stage $rel) $dst

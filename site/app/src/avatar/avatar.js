@@ -73,12 +73,10 @@
       display: block; border-radius: 14px;
       box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 2px rgba(255,255,255,.18);
       background: #3b98a2;
-      transform-origin: 50% 100%;
-      transition: opacity .35s ease, transform .35s cubic-bezier(.4,0,.2,1), filter .35s ease;
     }
     canvas.pixelated { image-rendering: pixelated; }
-    /* troca rosto <-> corpo inteiro: a janela encolhe e some, e a nova cresce e aparece */
-    canvas.fading { opacity: 0; transform: scale(.72); filter: blur(3px); }
+    /* com o boneco ligado, respirar e os movimentos acontecem dentro do quadro */
+    .wrap.puppet .stage { animation: none; }
     .label {
       padding: 2px 8px; border-radius: 999px;
       background: rgba(20,16,32,.82); color: #f2ecff; letter-spacing: .02em;
@@ -113,7 +111,6 @@
 
   const POS_KEY = 'avatarPos';
   const FADE_MS = 160;
-  const SWAP_MS = 360; // troca rosto <-> corpo inteiro: tempo de sumir (e depois de aparecer)
   const MAX_PARTICLES = 40;
 
   // ---------- partículas (pixel art desenhada em código) ----------
@@ -191,6 +188,12 @@
       this.emitAcc = 0;
       this.lastNow = performance.now();
       this.timers = {};
+      // boneco: o quadro é montado numa tela auxiliar e deformado na tela visível
+      this.puppet = CA.Puppet ? new CA.Puppet(pack.cell.w) : null;
+      this.reducedMotion = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      this.mouse = null;
+      this._onPointer = (e) => { this.mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+      addEventListener('pointermove', this._onPointer, { passive: true });
       this._build();
       this._applySettings();
       this._scheduleBlink();
@@ -236,6 +239,12 @@
       this.canvas.height = this.pack.cell.h;
       this.ctx = this.canvas.getContext('2d');
       this.ctx.imageSmoothingEnabled = false;
+      this.face = document.createElement('canvas');
+      this.face.width = this.pack.cell.w;
+      this.face.height = this.pack.cell.h;
+      this.faceCtx = this.face.getContext('2d', { willReadFrequently: true });
+      this.faceCtx.imageSmoothingEnabled = false;
+      this.warped = this.ctx.createImageData(this.pack.cell.w, this.pack.cell.h);
       this.nudgeEl.addEventListener('animationend', () => this.nudgeEl.classList.remove('on'));
 
       closeBtn.addEventListener('click', (e) => {
@@ -314,10 +323,9 @@
 
     _applySettings() {
       const s = this.settings.size;
-      // durante um "momento" de corpo inteiro o quadro fica mais alto (mesma largura)
-      const m = this.moment && this.moment.start ? this.moment.m : null;
       this.canvas.style.width = s + 'px';
-      this.canvas.style.height = (m ? Math.round((s * m.h) / m.w) : s) + 'px';
+      this.canvas.style.height = s + 'px';
+      this.wrap.classList.toggle('puppet', this.puppetOn);
       this.canvas.classList.toggle('pixelated', s >= this.pack.cell.w);
       this.label.hidden = !this.settings.showLabel && !this.debugText;
       if (this.settings.effects === false) this.particles = [];
@@ -340,6 +348,8 @@
     }
 
     get effects() { return this.settings.effects !== false; }
+    /** Boneco ligado: respira, vira a cabeça, olha para o mouse (desliga com "reduzir movimento" do sistema). */
+    get puppetOn() { return !!this.puppet && this.settings.puppet !== false && !this.reducedMotion; }
 
     // ---------- API pública ----------
     updateSettings(settings) {
@@ -382,7 +392,6 @@
 
     setTalking(on) {
       if (this.talking === on) return;
-      if (on) this.stopMoment(); // a IA começou a falar: volta ao rosto
       this.talking = on;
       this.wrap.classList.toggle('talking', on);
       clearTimeout(this.timers.mouth);
@@ -393,7 +402,6 @@
     /** Pensando: entre o envio da mensagem e o começo da resposta. */
     setThinking(on) {
       if (on === this.thinking) return;
-      if (on) this.stopMoment();
       this.thinking = on;
       if (on) {
         this.wake(true);
@@ -405,7 +413,6 @@
     /** Cochilo depois de um tempo sem atividade. */
     sleep() {
       if (this.sleeping) return;
-      this.stopMoment();
       this.sleeping = true;
       this.wrap.classList.add('sleeping');
       this.setEmotion(this.frameFor('sonolenta') ? 'sonolenta' : 'neutro', { intensity: 1 });
@@ -424,7 +431,9 @@
 
     /** Pulinho de atenção (ex.: a cada tecla enquanto você digita). */
     nudge() {
-      if (!this.effects || this.nudgeEl.classList.contains('on')) return;
+      if (!this.effects) return;
+      if (this.puppetOn) return this.puppet.nudge();
+      if (this.nudgeEl.classList.contains('on')) return;
       this.nudgeEl.classList.add('on');
     }
 
@@ -442,79 +451,12 @@
       this.timers.toast = setTimeout(() => this.toastEl.classList.remove('show'), ms);
     }
 
-    // ---------- "momentos" de corpo inteiro (ex.: a dancinha) ----------
-    /** Afasta a câmera e toca o momento (corpo inteiro) por alguns ciclos; depois volta ao rosto. */
-    playMoment(name = 'dance') {
-      const m = this.pack.moments && this.pack.moments[name];
-      if (!m || this.moment || !this.effects) return false;
-      if (globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-      if (this.talking || this.thinking || this.sleeping) return false;
-      const mo = (this.moment = { name, m, start: 0 });
-      // some aos poucos enquanto a tira carrega; troca quando as duas coisas terminam
-      clearTimeout(this.timers.fade);
-      this.canvas.classList.add('fading');
-      Promise.all([m.load(), new Promise((r) => setTimeout(r, SWAP_MS))]).then(
-        () => {
-          if (this.moment !== mo) return; // cancelado no meio
-          this.canvas.width = m.w;
-          this.canvas.height = m.h;
-          mo.start = performance.now();
-          this.particles = [];
-          this._applySettings();
-          this._restorePos(this._pos); // cresce para cima, sem sair do canto
-          this.canvas.classList.remove('fading');
-          const total = ((m.count * m.loops) / m.fps) * 1000;
-          this.timers.momentEnd = setTimeout(() => this.stopMoment(), total);
-        },
-        (e) => {
-          console.warn('[Sava] momento sem imagem:', name, e);
-          if (this.moment === mo) { this.moment = null; this.canvas.classList.remove('fading'); }
-        },
-      );
-      return true;
-    }
-
-    /** Volta ao rosto (no fim do momento, ou quando algo mais importante acontece). */
-    stopMoment() {
-      if (!this.moment) return;
-      clearTimeout(this.timers.momentEnd);
-      if (!this.moment.start) {
-        // ainda nem tinha trocado de quadro: só cancela
-        clearTimeout(this.timers.fade);
-        this.canvas.classList.remove('fading');
-        this.moment = null;
-        return;
-      }
-      this._fadeSwap(() => {
-        this.moment = null;
-        this.canvas.width = this.pack.cell.w;
-        this.canvas.height = this.pack.cell.h;
-        this.ctx.imageSmoothingEnabled = false;
-        this.prevFrameId = null;
-        this.changedAt = performance.now();
-        this._applySettings();
-        this._restorePos(this._pos);
-      });
-    }
-
-    get inMoment() { return !!this.moment; }
-    hasMoment(name) { return !!(this.pack.moments && this.pack.moments[name]); }
-    get momentNames() { return Object.keys(this.pack.moments || {}); }
-
-    _fadeSwap(swap) {
-      clearTimeout(this.timers.fade);
-      this.canvas.classList.add('fading');
-      this.timers.fade = setTimeout(() => {
-        swap();
-        this.canvas.classList.remove('fading');
-      }, SWAP_MS);
-    }
-
     show() { this.wrap.classList.remove('hidden'); }
     hide() { this.wrap.classList.add('hidden'); }
 
     destroy() {
       cancelAnimationFrame(this.raf);
+      removeEventListener('pointermove', this._onPointer);
       Object.values(this.timers).forEach((t) => { clearTimeout(t); clearInterval(t); });
       this.host.remove();
     }
@@ -525,9 +467,12 @@
       const m = this.motion;
       m.className = 'motion';
       if (!this.effects) return;
-      m.style.setProperty('--a', String(this.intensity));
-      void m.offsetWidth; // reinicia a animação
-      if (f.motion && f.motion !== 'freeze') m.classList.add('m-' + f.motion);
+      if (this.puppetOn) this.puppet.enter(f.motion, this.intensity);
+      else m.style.setProperty('--a', String(this.intensity));
+      if (!this.puppetOn) {
+        void m.offsetWidth; // reinicia a animação
+        if (f.motion && f.motion !== 'freeze') m.classList.add('m-' + f.motion);
+      }
       const type = PARTICLES[f.particles];
       if (type) for (let i = 0; i < type.burst * this.intensity; i++) this._spawn(type);
       this.emitAcc = 0;
@@ -714,31 +659,49 @@
     }
 
     _loop(now) {
+      this.raf = requestAnimationFrame(this._loop);
+      const puppet = this.puppetOn;
+      // com o boneco, 30 quadros por segundo bastam (e a aba escondida não desenha nada)
+      if (this.wrap.classList.contains('hidden') || (puppet && now - this.lastNow < 31)) return;
       const dt = Math.min(0.1, (now - this.lastNow) / 1000);
       this.lastNow = now;
       const ctx = this.ctx;
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      if (this.moment && this.moment.start) {
-        // momento de corpo inteiro: só os quadros da animação, no ritmo do momento
-        const m = this.moment.m;
-        const i = Math.floor(((now - this.moment.start) / 1000) * m.fps) % m.count;
-        ctx.clearRect(0, 0, m.w, m.h);
-        if (m.bitmap) ctx.drawImage(m.bitmap, i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
-        this.raf = requestAnimationFrame(this._loop);
-        return;
-      }
+      const fc = puppet ? this.faceCtx : ctx;
+      fc.clearRect(0, 0, this.canvas.width, this.canvas.height);
       const k = Math.min(1, (now - this.changedAt) / FADE_MS);
       if (this.prevFrameId && k < 1) {
-        this._drawFrame(ctx, this.prevFrameId, now);
-        ctx.globalAlpha = k;
-        this._drawFrame(ctx, this.frameId, now);
-        ctx.globalAlpha = 1;
+        this._drawFrame(fc, this.prevFrameId, now);
+        fc.globalAlpha = k;
+        this._drawFrame(fc, this.frameId, now);
+        fc.globalAlpha = 1;
       } else {
-        this._drawFrame(ctx, this.frameId, now);
+        this._drawFrame(fc, this.frameId, now);
+      }
+      if (puppet) {
+        this.puppet.update(dt, now, {
+          mouse: this._look(now),
+          talking: this.talking,
+          thinking: this.thinking,
+          sleeping: this.sleeping,
+        });
+        this.puppet.warp(fc.getImageData(0, 0, this.face.width, this.face.height), this.warped);
+        ctx.putImageData(this.warped, 0, 0);
       }
       this._updateParticles(dt);
       this._drawParticles(ctx);
-      this.raf = requestAnimationFrame(this._loop);
+    }
+
+    // para onde olhar: o mouse, se mexeu há pouco (-1 a 1 em relação à personagem); senão null
+    _look(now) {
+      const m = this.mouse;
+      if (!m || now - m.t > 2500) return null;
+      if (!this._rect || now - this._rectAt > 300) { this._rect = this.canvas.getBoundingClientRect(); this._rectAt = now; }
+      const r = this._rect;
+      const cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+      return {
+        x: Math.max(-1, Math.min(1, (m.x - cx) / Math.max(320, innerWidth * 0.3))),
+        y: Math.max(-1, Math.min(1, (m.y - cy) / Math.max(260, innerHeight * 0.35))),
+      };
     }
   }
 

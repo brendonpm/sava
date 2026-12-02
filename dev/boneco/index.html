@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Boneco da Sava — protótipo</title>
+<style>
+  body { margin: 0; padding: 16px; background: #1b1f24; color: #e8eef1; font: 14px system-ui, sans-serif; }
+  h2 { margin: 0 0 4px; }
+  p.sub { margin: 0 0 14px; color: #9fb0b8; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  canvas { image-rendering: pixelated; border-radius: 18px; display: block; }
+  #big { width: 384px; height: 384px; }
+  .small { display: flex; gap: 16px; align-items: flex-end; margin-top: 12px; }
+  .small figure { margin: 0; text-align: center; color: #9fb0b8; font-size: 12px; }
+  .small canvas { width: 128px; height: 128px; border-radius: 12px; }
+  .panel { min-width: 280px; max-width: 360px; }
+  .panel h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #9fb0b8; }
+  label.s { display: grid; grid-template-columns: 110px 1fr 42px; gap: 8px; align-items: center; margin: 4px 0; }
+  label.c { display: block; margin: 4px 0; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; padding: 5px 10px; cursor: pointer; border-radius: 6px; border: 1px solid #3a4650; background: #26303a; color: inherit; }
+  button.on { background: #2f6f78; border-color: #3b98a2; }
+  output { color: #9fb0b8; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h2>Boneco da Sava</h2>
+<p class="sub">Protótipo: a mesma arte de hoje, deformada ao vivo (cabeça, respiração, cabelo). Mexa o mouse pela página.</p>
+<div class="row">
+  <div>
+    <canvas id="big" width="256" height="256"></canvas>
+    <div class="small">
+      <figure><canvas id="now" width="256" height="256"></canvas><figcaption>boneco (tamanho real)</figcaption></figure>
+      <figure><canvas id="old" width="256" height="256"></canvas><figcaption>como é hoje</figcaption></figure>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Expressão</h3>
+    <div class="btns" id="exprs"></div>
+    <h3>Ações</h3>
+    <div class="btns">
+      <button id="talk">Falar</button>
+      <button id="nod">Concordar</button>
+      <button id="shake">Negar</button>
+      <button id="hop">Pulinho</button>
+    </div>
+    <h3>Automático</h3>
+    <label class="c"><input type="checkbox" id="follow" checked> olhar para o mouse</label>
+    <label class="c"><input type="checkbox" id="idle" checked> movimentos parada (respirar, cabelo, olhar em volta)</label>
+    <label class="c"><input type="checkbox" id="blink" checked> piscar</label>
+    <label class="c"><input type="checkbox" id="pixel"> pixel puro (move de 4 em 4 px, mais "8 bits")</label>
+    <h3>Parâmetros (como no Live2D)</h3>
+    <div id="params"></div>
+  </div>
+</div>
+<script src="boneco.js"></script>
+</body>
+</html>

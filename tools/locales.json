@@ -310,16 +310,12 @@
     "de": "Puh… die KI hat ihr Nutzungslimit erreicht. Zeit für eine kleine Pause? 😵‍💫",
     "ja": "ふう…AIが利用上限に達したみたい。ちょっと休憩しよう？😵‍💫"
   },
-  "opt_moments": {
-    "en": "Full-body moments: now and then she dances, stretches, has a coffee, plays or reads, and waves when you come back",
-    "pt_BR": "Momentos de corpo inteiro: de vez em quando ela dança, se espreguiça, toma café, joga ou lê, e acena quando você volta",
-    "es": "Momentos de cuerpo entero: de vez en cuando baila, se estira, toma café, juega o lee, y saluda cuando vuelves",
-    "fr": "Moments en pied : de temps en temps elle danse, s'étire, boit un café, joue ou lit, et fait coucou à ton retour",
-    "de": "Ganzkörper-Momente: Ab und zu tanzt sie, streckt sich, trinkt Kaffee, spielt oder liest und winkt, wenn du zurückkommst",
-    "ja": "全身モーション：ときどきダンス、のび、コーヒー、ゲーム、読書をして、戻ってきたら手を振ります"
-  },
-  "opt_dance": {
-    "en": "Simulate a moment", "pt_BR": "Simular momento", "es": "Simular momento",
-    "fr": "Simuler un moment", "de": "Moment simulieren", "ja": "モーションを試す"
+  "opt_puppet": {
+    "en": "Living character: she breathes, turns her head, sways her hair and looks at the mouse",
+    "pt_BR": "Personagem viva: ela respira, vira a cabeça, balança o cabelo e olha para o mouse",
+    "es": "Personaje vivo: respira, gira la cabeza, mueve el pelo y mira el ratón",
+    "fr": "Personnage vivant : elle respire, tourne la tête, ses cheveux bougent et elle regarde la souris",
+    "de": "Lebendige Figur: Sie atmet, dreht den Kopf, ihr Haar schwingt und sie schaut zur Maus",
+    "ja": "生きているキャラ：呼吸し、首をかしげ、髪がゆれて、マウスのほうを見ます"
   }
 }

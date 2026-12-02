@@ -63,6 +63,5 @@
   "opt_reactUser": { "message": "Réagir au ton de mes messages (merci = heureuse, reproche = triste)" },
   "opt_reactLimit": { "message": "Avoir l'air épuisée quand l'IA atteint sa limite d'utilisation" },
   "toastLimit": { "message": "Ouf… l'IA a atteint sa limite d'utilisation. On fait une petite pause ? 😵‍💫" },
-  "opt_moments": { "message": "Moments en pied : de temps en temps elle danse, s'étire, boit un café, joue ou lit, et fait coucou à ton retour" },
-  "opt_dance": { "message": "Simuler un moment" }
+  "opt_puppet": { "message": "Personnage vivant : elle respire, tourne la tête, ses cheveux bougent et elle regarde la souris" }
 }

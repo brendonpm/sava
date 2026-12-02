@@ -348,28 +348,6 @@
       };
     }
 
-    // "Momentos" de corpo inteiro: uma tira horizontal de quadros (dancinha, café...).
-    //   moments: { dance: { sheet: "dance.png", frame: [w, h], count: 9, fps: 4, loops: 2 } }
-    // A imagem só é carregada na hora de tocar, e só a do último momento fica na memória.
-    const moments = {};
-    for (const [name, m] of Object.entries(meta.moments || {})) {
-      const [fw, fh] = m.frame;
-      const mo = {
-        name, w: fw, h: fh, count: m.count, fps: m.fps || 4, loops: m.loops || 1, bitmap: null,
-        async load() {
-          if (mo.bitmap) return mo.bitmap;
-          for (const other of Object.values(moments)) if (other !== mo) other.unload();
-          mo.bitmap = await loadBitmap(baseUrl + m.sheet);
-          return mo.bitmap;
-        },
-        unload() {
-          if (mo.bitmap && mo.bitmap.close) mo.bitmap.close();
-          mo.bitmap = null;
-        },
-      };
-      moments[name] = mo;
-    }
-
     return {
       id: meta.id,
       name: meta.name,
@@ -378,7 +356,6 @@
       frameIds: Object.keys(meta.frames),
       blink: meta.blink && buildBlink(meta.blink, raw),
       talk,
-      moments,
       meta,
     };
   }
