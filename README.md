@@ -67,7 +67,13 @@ Além das emoções da IA, a Sava reage a você:
 - **Atenta:** enquanto você digita na caixa de mensagem, ela dá pulinhos.
 - **Pensativa:** depois que você envia (Enter ou o botão de enviar), ela fica pensativa até a resposta começar.
 - **Cochilo:** depois de alguns minutos sem atividade, ela cochila. Qualquer clique, tecla ou rolagem a acorda.
-- **Dancinha (momento de corpo inteiro):** quando fica uns 45 s parada, ou depois de uma resposta bem feliz (intensidade 3), ela se afasta, aparece de corpo inteiro dançando por alguns segundos e volta ao rosto. Acontece no máximo uma vez a cada período parado; começar a digitar ou a IA responder interrompe.
+- **Momentos de corpo inteiro:** de vez em quando ela se afasta (a janela encolhe e some, e volta mostrando o corpo todo), faz alguma coisa por alguns segundos e volta ao rosto:
+  - parada por uns 45 s: dança, toma café, joga videogame ou lê um livro (sorteado, sem repetir o anterior; no máximo um por período parado);
+  - depois de uma resposta bem feliz (intensidade 3): dança;
+  - ao acordar do cochilo: se espreguiça;
+  - quando você volta à aba depois de pelo menos 3 min fora: acena.
+
+  Começar a digitar ou a IA responder interrompe. Cada tira só é carregada na hora de tocar.
 
 Tudo isso pode ser desligado ou ajustado nas opções. Quem prefere menos movimento no sistema (`prefers-reduced-motion`) não vê os movimentos.
 
@@ -155,7 +161,7 @@ Um pack é uma pasta em `assets/sprites/<id>/` com a imagem e um `pack.json`:
   - `anim`: `pulse`, `beat`, `twinkle`, `bounce`, `float`, `rise`, `wobble`, `spin`, `shake`, `dots` ou `drip`.
 - `blink`: `from` (quadro de olhos fechados), `rects` (um retângulo por olho) e `skip` (quadros que não piscam).
 - `talk`: `from` (um ou mais quadros de boca aberta, sorteados), `rect` (área da boca), `closedFrom` (boca fechada), `closedFor` (quadros que fecham a boca com ela ao falar), `skip` (quadros em que a boca não mexe) e `offsets` opcionais por quadro `[dx, dy]`.
-- `moments` (opcional): animações de corpo inteiro, como `"dance": {"sheet": "dance.png", "frame": [256, 384], "count": 9, "fps": 4, "loops": 2}`. A imagem é uma tira horizontal de quadros com fundo transparente; o personagem cresce para cima enquanto o momento dura.
+- `moments` (opcional): animações de corpo inteiro, como `"dance": {"sheet": "dance.png", "frame": [256, 384], "count": 9, "fps": 4, "loops": 2}`. A imagem é uma tira horizontal de quadros com fundo transparente; o personagem cresce para cima enquanto o momento dura. Nomes usados pela extensão: `dance`, `coffee`, `game` e `read` (parada), `stretch` (ao acordar) e `wave` (ao voltar à aba). As tiras são montadas a partir de grades 3×3 com `dev/momentos/process.html?src=<folha>&name=<nome>` (opções `norm=1` para igualar a altura de cada quadro, ou `rows=1,5,9` para igualar a escala de cada linha pela pose em pé).
 - `recolor` (opcional): troca cores sem editar a imagem. Os pixels com matiz em `hue` são girados em `shift` graus, e `protect` preserva pixels saturados dentro de retângulos (por exemplo, a íris).
 
 Por enquanto o pack é escolhido pela configuração `pack` (padrão `default`). O seletor no popup fica para uma próxima fase.
@@ -207,7 +213,7 @@ A arte da Sava foi criada pelo autor do projeto com uma ferramenta de IA, em dua
 
 - `sheet.png` (840×840): as 9 primeiras expressões, em quadros de 256×256 (pixel art 64×64 ampliada 4×) com bordas de 18 px.
 - `sheet2.webp` (1312×1199): as 9 expressões novas, em células de cerca de 400×368. Cada uma é reenquadrada com `fit` para o rosto ficar na mesma posição e escala das primeiras. O piscar e a fala usam remendos da primeira grade, então ficam desligados nessas 9 (`blink.skip` e `talk.skip`).
-- `dance.png` (2304×384): 9 quadros de 256×384 da Sava de corpo inteiro dançando, gerados pelo autor com IA a partir da arte do rosto, com o fundo retirado e os pés alinhados.
+- `dance.png`, `stretch.png`, `coffee.png`, `game.png`, `read.png` e `wave.png` (2304×384 cada): 9 quadros de 256×384 da Sava de corpo inteiro, gerados pelo autor com IA a partir da arte do rosto, com o fundo retirado e os pés alinhados.
 
 A arte de referência usada no protótipo não é deste projeto: fica só na cópia local, em `dev/legacy/`, fora do pacote da extensão e fora do repositório (`.gitignore`).
 

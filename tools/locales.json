@@ -311,15 +311,15 @@
     "ja": "ふう…AIが利用上限に達したみたい。ちょっと休憩しよう？😵‍💫"
   },
   "opt_moments": {
-    "en": "Full-body moments: she dances once in a while (when idle or celebrating)",
-    "pt_BR": "Momentos de corpo inteiro: ela dança de vez em quando (parada ou comemorando)",
-    "es": "Momentos de cuerpo entero: baila de vez en cuando (en reposo o celebrando)",
-    "fr": "Moments en pied : elle danse de temps en temps (au repos ou pour fêter)",
-    "de": "Ganzkörper-Momente: Sie tanzt ab und zu (in Pausen oder zum Feiern)",
-    "ja": "全身モーション：ときどきダンスします（待機中やお祝いのとき）"
+    "en": "Full-body moments: now and then she dances, stretches, has a coffee, plays or reads, and waves when you come back",
+    "pt_BR": "Momentos de corpo inteiro: de vez em quando ela dança, se espreguiça, toma café, joga ou lê, e acena quando você volta",
+    "es": "Momentos de cuerpo entero: de vez en cuando baila, se estira, toma café, juega o lee, y saluda cuando vuelves",
+    "fr": "Moments en pied : de temps en temps elle danse, s'étire, boit un café, joue ou lit, et fait coucou à ton retour",
+    "de": "Ganzkörper-Momente: Ab und zu tanzt sie, streckt sich, trinkt Kaffee, spielt oder liest und winkt, wenn du zurückkommst",
+    "ja": "全身モーション：ときどきダンス、のび、コーヒー、ゲーム、読書をして、戻ってきたら手を振ります"
   },
   "opt_dance": {
-    "en": "Simulate dance", "pt_BR": "Simular dança", "es": "Simular baile",
-    "fr": "Simuler la danse", "de": "Tanz simulieren", "ja": "ダンスをシミュレート"
+    "en": "Simulate a moment", "pt_BR": "Simular momento", "es": "Simular momento",
+    "fr": "Simuler un moment", "de": "Moment simulieren", "ja": "モーションを試す"
   }
 }

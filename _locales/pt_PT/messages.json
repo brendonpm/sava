@@ -63,6 +63,6 @@
   "opt_reactUser": { "message": "Reagir ao tom das minhas mensagens (obrigado = feliz, bronca = triste)" },
   "opt_reactLimit": { "message": "Ficar exausta quando a IA atingir o limite de uso" },
   "toastLimit": { "message": "Ufa… a IA chegou no limite de uso. Vamos dar uma pausa? 😵‍💫" },
-  "opt_moments": { "message": "Momentos de corpo inteiro: ela dança de vez em quando (parada ou comemorando)" },
-  "opt_dance": { "message": "Simular dança" }
+  "opt_moments": { "message": "Momentos de corpo inteiro: de vez em quando ela dança, se espreguiça, toma café, joga ou lê, e acena quando você volta" },
+  "opt_dance": { "message": "Simular momento" }
 }

@@ -266,9 +266,14 @@
       avatar.setEmotion('neutro');
     }, 3000);
   });
+  // mostra um momento de cada vez, na ordem do pack
+  let nextMoment = 0;
   $('dance').addEventListener('click', () => {
+    const names = avatar.momentNames;
+    if (!names.length) return;
     avatar.wake(true);
-    avatar.playMoment('dance');
+    avatar.stopMoment();
+    setTimeout(() => avatar.playMoment(names[nextMoment++ % names.length]), avatar.inMoment ? 400 : 0);
   });
   $('nap').addEventListener('click', () => {
     avatar.sleep();

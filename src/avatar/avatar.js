@@ -113,6 +113,7 @@
 
   const POS_KEY = 'avatarPos';
   const FADE_MS = 160;
+  const SWAP_MS = 360; // troca rosto <-> corpo inteiro: tempo de sumir (e depois de aparecer)
   const MAX_PARTICLES = 40;
 
   // ---------- partículas (pixel art desenhada em código) ----------
@@ -448,17 +449,28 @@
       if (!m || this.moment || !this.effects) return false;
       if (globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
       if (this.talking || this.thinking || this.sleeping) return false;
-      this.moment = { name, m, start: 0 };
-      this._fadeSwap(() => {
-        this.canvas.width = m.w;
-        this.canvas.height = m.h;
-        this.moment.start = performance.now();
-        this.particles = [];
-        this._applySettings();
-        this._restorePos(this._pos); // cresce para cima, sem sair do canto
-      });
-      const total = ((m.frames.length * m.loops) / m.fps) * 1000;
-      this.timers.momentEnd = setTimeout(() => this.stopMoment(), total + 360);
+      const mo = (this.moment = { name, m, start: 0 });
+      // some aos poucos enquanto a tira carrega; troca quando as duas coisas terminam
+      clearTimeout(this.timers.fade);
+      this.canvas.classList.add('fading');
+      Promise.all([m.load(), new Promise((r) => setTimeout(r, SWAP_MS))]).then(
+        () => {
+          if (this.moment !== mo) return; // cancelado no meio
+          this.canvas.width = m.w;
+          this.canvas.height = m.h;
+          mo.start = performance.now();
+          this.particles = [];
+          this._applySettings();
+          this._restorePos(this._pos); // cresce para cima, sem sair do canto
+          this.canvas.classList.remove('fading');
+          const total = ((m.count * m.loops) / m.fps) * 1000;
+          this.timers.momentEnd = setTimeout(() => this.stopMoment(), total);
+        },
+        (e) => {
+          console.warn('[Sava] momento sem imagem:', name, e);
+          if (this.moment === mo) { this.moment = null; this.canvas.classList.remove('fading'); }
+        },
+      );
       return true;
     }
 
@@ -486,6 +498,8 @@
     }
 
     get inMoment() { return !!this.moment; }
+    hasMoment(name) { return !!(this.pack.moments && this.pack.moments[name]); }
+    get momentNames() { return Object.keys(this.pack.moments || {}); }
 
     _fadeSwap(swap) {
       clearTimeout(this.timers.fade);
@@ -493,7 +507,7 @@
       this.timers.fade = setTimeout(() => {
         swap();
         this.canvas.classList.remove('fading');
-      }, 360);
+      }, SWAP_MS);
     }
 
     show() { this.wrap.classList.remove('hidden'); }
@@ -707,8 +721,9 @@
       if (this.moment && this.moment.start) {
         // momento de corpo inteiro: só os quadros da animação, no ritmo do momento
         const m = this.moment.m;
-        const i = Math.floor(((now - this.moment.start) / 1000) * m.fps) % m.frames.length;
-        ctx.drawImage(m.frames[i], 0, 0);
+        const i = Math.floor(((now - this.moment.start) / 1000) * m.fps) % m.count;
+        ctx.clearRect(0, 0, m.w, m.h);
+        if (m.bitmap) ctx.drawImage(m.bitmap, i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
         this.raf = requestAnimationFrame(this._loop);
         return;
       }

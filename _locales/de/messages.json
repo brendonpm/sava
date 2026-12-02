@@ -63,6 +63,6 @@
   "opt_reactUser": { "message": "Auf den Ton meiner Nachrichten reagieren (Danke = glücklich, Tadel = traurig)" },
   "opt_reactLimit": { "message": "Erschöpft aussehen, wenn die KI ihr Nutzungslimit erreicht" },
   "toastLimit": { "message": "Puh… die KI hat ihr Nutzungslimit erreicht. Zeit für eine kleine Pause? 😵‍💫" },
-  "opt_moments": { "message": "Ganzkörper-Momente: Sie tanzt ab und zu (in Pausen oder zum Feiern)" },
-  "opt_dance": { "message": "Tanz simulieren" }
+  "opt_moments": { "message": "Ganzkörper-Momente: Ab und zu tanzt sie, streckt sich, trinkt Kaffee, spielt oder liest und winkt, wenn du zurückkommst" },
+  "opt_dance": { "message": "Moment simulieren" }
 }

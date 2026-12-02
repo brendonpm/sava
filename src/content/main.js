@@ -90,8 +90,7 @@
       // comemoração: resposta muito feliz/empolgada vira uma dancinha de corpo inteiro
       const frame = avatar.frameFor(result.emotion);
       if (settings.moments !== false && result.intensity >= 3 && CELEBRATE.has(frame)) {
-        clearTimeout(celebrateTimer);
-        celebrateTimer = setTimeout(() => { if (!(watcher && watcher.streaming)) avatar.playMoment('dance'); }, 1500);
+        momentSoon('dance', 1500);
       }
       mirror(result.emotion, 'answered', result.intensity);
     },
@@ -107,16 +106,36 @@
   };
   const hasText = (ed) => !!(ed && ('value' in ed ? ed.value : ed.textContent || '').trim());
 
-  // "momentos" de corpo inteiro (dancinha): uma vez por período parado, ou para comemorar
+  // "momentos" de corpo inteiro: parada ela dança, toma café, joga ou lê (um por período parado);
+  // comemora dançando, espreguiça ao acordar do cochilo e acena quando você volta à aba.
   const CELEBRATE = new Set(['empolgada', 'feliz', 'apaixonada', 'orgulhosa']);
   const MOMENT_IDLE_MS = 45000;
+  const WAVE_AFTER_MS = 3 * 60000; // aba escondida por pelo menos 3 min
+  const IDLE_MOMENTS = ['dance', 'coffee', 'game', 'read'];
   let momentDone = false;
   let celebrateTimer = null;
+  let lastIdleMoment = null;
+
+  function pickIdleMoment() {
+    const list = IDLE_MOMENTS.filter((n) => avatar.hasMoment(n) && n !== lastIdleMoment);
+    lastIdleMoment = list.length ? list[Math.floor(Math.random() * list.length)] : 'dance';
+    return lastIdleMoment;
+  }
+  function momentSoon(name, ms) {
+    clearTimeout(celebrateTimer);
+    celebrateTimer = setTimeout(() => {
+      if (!avatar || settings.moments === false || (watcher && watcher.streaming) || document.hidden) return;
+      if (avatar.playMoment(name)) log('momento: ' + name);
+    }, ms);
+  }
 
   function activity() {
     lastActivity = Date.now();
     momentDone = false;
-    if (avatar && avatar.sleeping) avatar.wake();
+    if (avatar && avatar.sleeping) {
+      avatar.wake();
+      momentSoon('stretch', 700); // acorda e se espreguiça
+    }
   }
 
   function startThinking() {
@@ -351,13 +370,14 @@
     avatar.setDebugText(parts.join(' · '));
   }, 1000);
 
-  // ---------- dancinha quando fica parada ----------
+  // ---------- um momento quando fica parada ----------
   setInterval(() => {
     if (!avatar || settings.moments === false || momentDone || avatar.inMoment) return;
     if (avatar.sleeping || avatar.thinking || (watcher && watcher.streaming) || document.hidden) return;
     if (Date.now() - lastActivity > MOMENT_IDLE_MS) {
       momentDone = true;
-      if (avatar.playMoment('dance')) log('dancinha');
+      const name = pickIdleMoment();
+      if (avatar.playMoment(name)) log('momento: ' + name);
     }
   }, 3000);
 
@@ -371,7 +391,13 @@
       avatar.sleep();
     }
   }, 5000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastActivity = Date.now(); });
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    lastActivity = Date.now();
+    // voltou depois de um tempo fora: ela acena (se não estiver cochilando)
+    if (hiddenAt && Date.now() - hiddenAt > WAVE_AFTER_MS && avatar && !avatar.sleeping) momentSoon('wave', 900);
+  });
 
   async function sync() {
     const enabled = settings.enabledSites[adapter.id] !== false;

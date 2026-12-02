@@ -63,6 +63,6 @@
   "opt_reactUser": { "message": "React to the tone of my messages (thanks = happy, scolding = sad)" },
   "opt_reactLimit": { "message": "Look exhausted when the AI hits its usage limit" },
   "toastLimit": { "message": "Phew… the AI hit its usage limit. Time for a little break? 😵‍💫" },
-  "opt_moments": { "message": "Full-body moments: she dances once in a while (when idle or celebrating)" },
-  "opt_dance": { "message": "Simulate dance" }
+  "opt_moments": { "message": "Full-body moments: now and then she dances, stretches, has a coffee, plays or reads, and waves when you come back" },
+  "opt_dance": { "message": "Simulate a moment" }
 }

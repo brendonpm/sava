@@ -348,24 +348,26 @@
       };
     }
 
-    // "Momentos" de corpo inteiro: uma tira de quadros (ex.: a dancinha) tocada em loop.
+    // "Momentos" de corpo inteiro: uma tira horizontal de quadros (dancinha, café...).
     //   moments: { dance: { sheet: "dance.png", frame: [w, h], count: 9, fps: 4, loops: 2 } }
-    // Se a imagem não carregar, o momento simplesmente não existe (a Sava segue só com o rosto).
+    // A imagem só é carregada na hora de tocar, e só a do último momento fica na memória.
     const moments = {};
     for (const [name, m] of Object.entries(meta.moments || {})) {
-      try {
-        const bmp = await loadBitmap(baseUrl + m.sheet);
-        const [fw, fh] = m.frame;
-        const list = [];
-        for (let i = 0; i < m.count; i++) {
-          const c = makeCanvas(fw, fh);
-          c.getContext('2d').drawImage(bmp, i * fw, 0, fw, fh, 0, 0, fw, fh);
-          list.push(c);
-        }
-        moments[name] = { frames: list, w: fw, h: fh, fps: m.fps || 4, loops: m.loops || 2 };
-      } catch (e) {
-        console.warn('[Sava] momento sem imagem:', name, e);
-      }
+      const [fw, fh] = m.frame;
+      const mo = {
+        name, w: fw, h: fh, count: m.count, fps: m.fps || 4, loops: m.loops || 1, bitmap: null,
+        async load() {
+          if (mo.bitmap) return mo.bitmap;
+          for (const other of Object.values(moments)) if (other !== mo) other.unload();
+          mo.bitmap = await loadBitmap(baseUrl + m.sheet);
+          return mo.bitmap;
+        },
+        unload() {
+          if (mo.bitmap && mo.bitmap.close) mo.bitmap.close();
+          mo.bitmap = null;
+        },
+      };
+      moments[name] = mo;
     }
 
     return {

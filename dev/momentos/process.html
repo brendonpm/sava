@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Momentos — processar folha</title>
+<style>
+  body { margin: 0; padding: 16px; background: #1b1f24; color: #e8eef1; font: 14px system-ui, sans-serif; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  #stage { image-rendering: pixelated; background: #3b98a2; border-radius: 16px; }
+  #strip { image-rendering: pixelated; max-width: 100%; background: repeating-conic-gradient(#444 0 25%, #333 0 50%) 0 0 / 16px 16px; }
+  button { font: inherit; padding: 6px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h2 style="margin:0 0 8px" id="title">Momento</h2>
+<div class="row">
+  <canvas id="stage"></canvas>
+  <div style="flex:1;min-width:300px">
+    <canvas id="strip"></canvas>
+    <p><button id="save">Salvar tira</button> <span id="saved"></span></p>
+    <pre id="log"></pre>
+  </div>
+</div>
+<form id="f" method="post" action="http://localhost:8767/" target="sink" hidden><input name="name"><input name="data"></form>
+<iframe name="sink" hidden></iframe>
+<script>
+// Ferramenta de desenvolvimento: recorta uma folha 3x3 gerada pelo ChatGPT (fundo verde-água, grade escura),
+// alinha os quadros pelos pés e pelo tronco, deixa na mesma escala da dancinha (dance.png), tira o fundo
+// por preenchimento a partir das bordas e monta a tira de 9 quadros de 256x384.
+// Uso: process.html?src=espreguicar-raw.png&name=stretch
+const q = new URLSearchParams(location.search);
+const SRC = q.get('src'), NAME = q.get('name');
+const NORM = q.get("norm") === "1"; // iguala a altura de cada quadro (para poses em pé, sem braços para cima)
+// rows=1,1,9: em cada linha da grade, o quadro (1 a 9) em pé usado para igualar a escala daquela linha
+const ROWS = (q.get("rows") || "").split(",").filter(Boolean).map((n) => +n - 1);
+const FW = 256, FH = 384;
+document.getElementById('title').textContent = NAME;
+const load = (s) => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = s; });
+
+(async () => {
+  const [img, ref] = await Promise.all([load(SRC), load('../../assets/sprites/default/dance.png')]);
+  // referência: altura e linha dos pés da Sava no 1º quadro da dancinha
+  const rc = document.createElement('canvas'); rc.width = FW; rc.height = FH;
+  const rx = rc.getContext('2d'); rx.drawImage(ref, 0, 0, FW, FH, 0, 0, FW, FH);
+  const RD = rx.getImageData(0, 0, FW, FH).data;
+  let rTop = FH, rBot = 0;
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (RD[(y * FW + x) * 4 + 3] > 40) { rTop = Math.min(rTop, y); rBot = Math.max(rBot, y); }
+  const refH = rBot - rTop;
+
+  const W = img.width, H = img.height;
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  const sx = src.getContext('2d', { willReadFrequently: true }); sx.drawImage(img, 0, 0);
+  const D = sx.getImageData(0, 0, W, H).data;
+  const px = (x, y) => { const i = (y * W + x) * 4; return [D[i], D[i + 1], D[i + 2]]; };
+  const bg = px(Math.round(W / 6), 8);
+  const near = (r, g, b, t = 70) => Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2]) < t;
+  const dark = (r, g, b) => r + g + b < 200;
+  const lines = (len, n, get) => {
+    const hits = [];
+    for (let i = 0; i < len; i++) { let c = 0; for (let j = 0; j < n; j += 2) if (dark(...get(i, j))) c++; if (c > n / 2 * 0.9) hits.push(i); }
+    const groups = []; for (const h of hits) { const g = groups[groups.length - 1]; if (g && h - g[1] <= 2) g[1] = h; else groups.push([h, h]); }
+    return groups;
+  };
+  const vAll = lines(W, H, (x, y) => px(x, y)), hAll = lines(H, W, (y, x) => px(x, y));
+  let vl = vAll.filter((g) => g[0] > 20 && g[1] < W - 20);
+  let hl = hAll.filter((g) => g[0] > 20 && g[1] < H - 20);
+  // bordas externas da folha (às vezes ficam alguns pixels para dentro)
+  const edge = (all, len) => [(all.filter((g) => g[1] <= 20).pop() || [-1, -1])[1], (all.find((g) => g[0] >= len - 20) || [len])[0]];
+  const [vStart, vEnd] = edge(vAll, W), [hStart, hEnd] = edge(hAll, H);
+  // sem grade detectada: divide em terços
+  if (vl.length !== 2) vl = [[Math.round(W / 3), Math.round(W / 3)], [Math.round(2 * W / 3), Math.round(2 * W / 3)]];
+  if (hl.length !== 2) hl = [[Math.round(H / 3), Math.round(H / 3)], [Math.round(2 * H / 3), Math.round(2 * H / 3)]];
+  const xs = [vStart, vl[0][1], vl[1][1], W], xe = [0, vl[0][0], vl[1][0], vEnd];
+  const ys = [hStart, hl[0][1], hl[1][1], H], ye = [0, hl[0][0], hl[1][0], hEnd];
+  const cells = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const x0 = xs[c] + 1 + 4, y0 = ys[r] + 1 + 4, x1 = xe[c + 1] - 4, y1 = ye[r + 1] - 4;
+    cells.push([x0, y0, x1 - x0, y1 - y0]);
+  }
+  const boxes = cells.map(([x0, y0, w, h]) => {
+    let mx = 1e9, my = 1e9, Mx = -1, My = -1, sumX = 0, n = 0;
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      const p = px(x, y); if (near(...p) || dark(...p) && (x - x0 < 3 || y - y0 < 3 || x0 + w - x < 3 || y0 + h - y < 3)) continue;
+      mx = Math.min(mx, x); my = Math.min(my, y); Mx = Math.max(Mx, x); My = Math.max(My, y);
+    }
+    // centro pelo tronco (faixa de 35% a 60% da altura da personagem)
+    for (let y = Math.round(my + (My - my) * 0.35); y < my + (My - my) * 0.6; y++) for (let x = x0; x < x0 + w; x++) if (!near(...px(x, y))) { sumX += x; n++; }
+    return { x0, y0, w, h, mx, my, Mx, My, cx: n ? sumX / n : (mx + Mx) / 2 };
+  });
+  const scale0 = refH / (boxes[0].My - boxes[0].my);
+  const frames = boxes.map((b) => {
+    const rb = ROWS.length === 3 ? boxes[ROWS[Math.floor(boxes.indexOf(b) / 3)]] : null;
+    const scale = NORM ? refH / (b.My - b.my) : rb ? refH / (rb.My - rb.my) : scale0;
+    // 1) célula com fundo removido (flood fill a partir das bordas)
+    const c0 = document.createElement('canvas'); c0.width = b.w; c0.height = b.h;
+    const x0 = c0.getContext('2d', { willReadFrequently: true }); x0.drawImage(src, b.x0, b.y0, b.w, b.h, 0, 0, b.w, b.h);
+    const id = x0.getImageData(0, 0, b.w, b.h), d = id.data, seen = new Uint8Array(b.w * b.h), st = [];
+    const push = (x, y) => { if (x < 0 || y < 0 || x >= b.w || y >= b.h) return; const k = y * b.w + x; if (seen[k]) return; const i = k * 4; if (!near(d[i], d[i + 1], d[i + 2], 90)) return; seen[k] = 1; st.push(k); };
+    for (let x = 0; x < b.w; x++) { push(x, 0); push(x, b.h - 1); }
+    for (let y = 0; y < b.h; y++) { push(0, y); push(b.w - 1, y); }
+    while (st.length) { const k = st.pop(); d[k * 4 + 3] = 0; const x = k % b.w, y = (k / b.w) | 0; push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1); }
+    // sobras da grade nas bordas da célula
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (x < 3 || y < 3 || x >= b.w - 3 || y >= b.h - 3) d[(y * b.w + x) * 4 + 3] = 0;
+    x0.putImageData(id, 0, 0);
+    // 2) quadro final 256x384: pés na linha da dancinha, tronco no centro
+    const c = document.createElement('canvas'); c.width = FW; c.height = FH;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    const dx = FW / 2 - (b.cx - b.x0) * scale, dy = rBot - (b.My - b.y0) * scale;
+    x.drawImage(c0, dx, dy, b.w * scale, b.h * scale);
+    b.topOut = Math.round(dy + (b.my - b.y0) * scale);
+    return c;
+  });
+  document.getElementById('log').textContent = `escala ${scale0.toFixed(3)}${NORM ? " (igualada por quadro)" : ""} · referência altura ${refH}, pés y=${rBot}\n` + boxes.map((b, i) =>
+    `quadro ${i + 1}: altura ${b.My - b.my} · topo no quadro final y=${b.topOut}${b.topOut < 0 ? '  <-- CORTADO' : ''}`).join('\n');
+  const strip = document.getElementById('strip'); strip.width = FW * 9; strip.height = FH; strip.style.width = '100%';
+  const sg = strip.getContext('2d'); frames.forEach((f, i) => sg.drawImage(f, i * FW, 0));
+  const stage = document.getElementById('stage'); stage.width = FW * 0.75; stage.height = FH * 0.75;
+  const tg = stage.getContext('2d'); let i = 0;
+  setInterval(() => { tg.clearRect(0, 0, stage.width, stage.height); tg.drawImage(frames[i], 0, 0, stage.width, stage.height); i = (i + 1) % 9; }, 250);
+  document.getElementById('save').onclick = () => {
+    const f = document.getElementById('f');
+    f.name.value = NAME + '.png';
+    f.data.value = strip.toDataURL('image/png').split(',')[1];
+    f.submit();
+    document.getElementById('saved').textContent = 'enviado';
+  };
+  window.FRAMES = frames; window.BOXES = boxes; window.PX = px; window.BG = bg; window.NEAR = near;
+})();
+</script>
+</body>
+</html>
