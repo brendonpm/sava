@@ -43,9 +43,34 @@ function Find-Adb {
 }
 $adb = Find-Adb
 
-function Adb([string[]]$a) {
+function AdbRaw([string[]]$a) {
   if (-not $adb) { return '' }
   try { return (& $adb @a 2>$null | Out-String).Trim() } catch { return '' }
+}
+
+# Com mais de um aparelho no adb (ex.: um celular ligado para outro projeto), comandos sem "-s"
+# falham com "more than one device". Por isso o agente acha o tablet pelo número de série e
+# fala sempre só com ele. O tablet é o aparelho que tem o app da Sava (ou o modelo GT7220S).
+$serial = $null
+$isTablet = @{}  # série -> é o tablet? (consultado uma vez por aparelho)
+$SerialFile = Join-Path $env:USERPROFILE 'SavaTablet\tablet-serial.txt'  # lido pelo hook e pela bandeja
+function Find-Tablet {
+  $lines = (AdbRaw @('devices')) -split "`r?`n"
+  foreach ($line in $lines) {
+    if ($line -notmatch '^(\S+)\s+device$') { continue }
+    $s = $Matches[1]
+    if (-not $isTablet.ContainsKey($s)) {
+      $pkg = AdbRaw @('-s', $s, 'shell', 'pm', 'path', 'com.savatablet.app')
+      $model = AdbRaw @('-s', $s, 'shell', 'getprop', 'ro.product.model')
+      $isTablet[$s] = ($pkg -match 'package:') -or ($model -match 'GT7220S')
+    }
+    if ($isTablet[$s]) { return $s }
+  }
+  return $null
+}
+function Adb([string[]]$a) {
+  if (-not $serial) { return '' }
+  return AdbRaw (@('-s', $serial) + $a)
 }
 
 # ---------------------------------------------------------------- envio para o tablet
@@ -293,11 +318,31 @@ function Get-HeavyStats {
   return $s
 }
 
+# Programas usando mais de 1,5 GB de RAM, somando todos os processos do mesmo programa como faz o
+# Gerenciador de Tarefas. Usa a memória privada: o "working set" comum conta várias vezes a memória
+# compartilhada entre os processos do navegador e chega a dar 4x o valor real.
+$AppNames = @{ chrome = 'Chrome'; msedge = 'Edge'; opera = 'Opera'; firefox = 'Firefox'; brave = 'Brave'; Code = 'VS Code'
+  claude = 'Claude'; java = 'Java'; javaw = 'Java'; node = 'Node'; python = 'Python'; Discord = 'Discord'; Teams = 'Teams'
+  'ms-teams' = 'Teams'; explorer = 'Explorer'; studio64 = 'Android Studio'; devenv = 'Visual Studio'; vmmem = 'WSL/VM'; vmmemWSL = 'WSL' }
+function Get-HeavyApps([double]$limitGB = 1.5) {
+  $skip = '^(_Total|Idle|System|Memory Compression|Registry)$'
+  $list = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property Name, WorkingSetPrivate |
+    Where-Object { $_.Name -notmatch $skip } |
+    Group-Object { $_.Name -replace '#\d+$', '' } |
+    ForEach-Object { [pscustomobject]@{ Name = $_.Name; GB = ($_.Group | Measure-Object WorkingSetPrivate -Sum).Sum / 1GB } } |
+    Where-Object { $_.GB -ge $limitGB } | Sort-Object GB -Descending | Select-Object -First 3
+  (@($list) | ForEach-Object {
+      $n = if ($AppNames.ContainsKey($_.Name)) { $AppNames[$_.Name] } else { $_.Name.Substring(0, 1).ToUpper() + $_.Name.Substring(1) }
+      ($n -replace '[:|]', '') + ':' + $_.GB.ToString('0.0', $inv)
+    }) -join '|'
+}
+$heavyApps = ''
+
 # Agenda por relógio (não por voltas do laço, que ficam lentas com o PC sob carga).
 # Com a CPU acima de 85%, o que é pesado (adb, GPU/disco/rede, notificações, música) fica mais espaçado
 # para não atrasar a medição de CPU/RAM e os alertas.
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
-$due = @{ adb = 0; heavy = 0; notif = 0; music = 0 }
+$due = @{ adb = 0; heavy = 0; apps = 0; notif = 0; music = 0 }
 $busy = $false
 function Test-Due([string]$name, [double]$everySec, [double]$busySec) {
   $now = $clock.Elapsed.TotalSeconds
@@ -312,16 +357,19 @@ while ($true) {
   $tick++
   # Tablet conectado?
   if (Test-Due 'adb' 3 10) {
-    $state = Adb @('get-state')
-    $connected = $state -eq 'device'
+    $found = Find-Tablet
+    if ($found -ne $serial) {
+      $serial = $found
+      try { if ($serial) { Set-Content -Path $SerialFile -Value $serial -Encoding ASCII } } catch {}
+    }
+    $connected = [bool]$serial
     if ($connected -and -not $wasConnected) {
       Adb @('forward', "tcp:$Port", "tcp:$Port") | Out-Null
       Adb @('shell', 'am', 'start', '-n', $App) | Out-Null
       $lastForwardCheck = Get-Date
-      try { Get-NewNotifications -Prime | Out-Null } catch {}  # não despeja as antigas de uma vez
-    } elseif ($connected -and ((Get-Date) - $lastForwardCheck).TotalSeconds -ge 20) {
+      try { Get-NewNotifications -Prime | Out-Null } catch {}  # não despeja as antigas de uma vez    } elseif ($connected -and ((Get-Date) - $lastForwardCheck).TotalSeconds -ge 20) {
       # O túnel some se o adb reiniciar (o Touch Portal também usa o adb).
-      if ((Adb @('forward', '--list')) -notmatch "tcp:$Port") { Adb @('forward', "tcp:$Port", "tcp:$Port") | Out-Null }
+      if ((AdbRaw @('forward', '--list')) -notmatch "$([regex]::Escape($serial)) tcp:$Port") { Adb @('forward', "tcp:$Port", "tcp:$Port") | Out-Null }
       $lastForwardCheck = Get-Date
     }
     $wasConnected = $connected
@@ -333,7 +381,11 @@ while ($true) {
   # Dados pesados para o painel (GPU, disco, rede): o medidor junta com CPU/RAM e envia.
   $busy = $shared.cpu -ge 85
   if ($connected -and (Test-Due 'heavy' 5 15)) {
-    try { $shared.heavy = Get-HeavyStats } catch {}
+    try { $h = Get-HeavyStats; $h.apps = $heavyApps; $shared.heavy = $h } catch {}
+  }
+  # A consulta por processo leva ~1 s: a cada 15 s (30 s com a CPU cheia).
+  if ($connected -and (Test-Due 'apps' 15 30)) {
+    try { $heavyApps = Get-HeavyApps; if ($shared.heavy) { $shared.heavy.apps = $heavyApps } } catch {}
   }
 
   # Notificações novas dos navegadores: a cada 2 s.

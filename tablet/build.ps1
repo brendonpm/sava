@@ -62,8 +62,9 @@ $apk = Join-Path $outDir 'sava-tablet.apk'
 
 if ($Install) {
   $adb = & (Join-Path $root 'pc\find-adb.ps1')
-  Run $adb install -r "$work\sava-tablet.apk"
-  Run $adb shell am start -n com.savatablet.app/.MainActivity | Out-Null
-  Run $adb forward tcp:47800 tcp:47800 | Out-Null
-  "Instalado e aberto no tablet; túnel USB na porta 47800."
+  $serial = & (Join-Path $root 'pc\find-tablet.ps1') -Adb $adb  # com outro aparelho no adb, "-s" escolhe o tablet
+  Run $adb -s $serial install -r "$work\sava-tablet.apk"
+  Run $adb -s $serial shell am start -n com.savatablet.app/.MainActivity | Out-Null
+  Run $adb -s $serial forward tcp:47800 tcp:47800 | Out-Null
+  "Instalado e aberto no tablet ($serial); túnel USB na porta 47800."
 }

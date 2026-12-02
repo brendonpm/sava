@@ -37,7 +37,8 @@
     const [key, fallback] = TABLET_TEXT[phase];
     const text = CA.i18n.t(key, null, fallback);
     try {
-      chrome.runtime.sendMessage({ type: 'tablet', state: { emo, text, src: adapter.label, a: intensity } }).catch(() => {});
+      const talk = phase === 'answering' ? 1 : 0; // boca mexendo enquanto responde
+      chrome.runtime.sendMessage({ type: 'tablet', state: { emo, text, src: adapter.label, a: intensity, talk } }).catch(() => {});
     } catch (_) {} // extensão recarregada: o contexto antigo some
   };
   // @tablet-end

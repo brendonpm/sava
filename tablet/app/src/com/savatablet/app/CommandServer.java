@@ -1,12 +1,12 @@
 package com.savatablet.app;
 
-import java.io.BufferedReader;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -24,8 +24,12 @@ import java.util.Map;
  *     text   frase principal do painel; detail = linha menor abaixo
  *     hold   ms até voltar sozinha para "neutro" (0 = fica)
  *     a      intensidade do movimento, 1 a 3
+ *     talk   1 = está falando (respondendo): a boca abre e fecha, como na extensão
+ *   POST /gif?w=96&h=80&n=40&cols=8&d=30,30,...   corpo = folha PNG com os quadros do GIF em grade
+ *                (convertida no PC pela bandeja, "Atualizar GIF"); corpo vazio = tira o quadrinho
  */
 public class CommandServer extends Thread {
+    private static final long MAX_GIF = 6 * 1024 * 1024;
     private final int port;
     private final SavaView view;
     private volatile boolean stopped;
@@ -67,14 +71,29 @@ public class CommandServer extends Thread {
         try { if (socket != null) socket.close(); } catch (Exception ignored) { }
     }
 
+    /** Lê uma linha do cabeçalho HTTP direto dos bytes (o corpo do POST vem logo depois, em binário). */
+    private static String readLine(InputStream in) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream(128);
+        int c;
+        while ((c = in.read()) >= 0 && c != '\n') {
+            if (c != '\r') b.write(c);
+            if (b.size() > 8192) break;
+        }
+        if (c < 0 && b.size() == 0) return null;
+        return new String(b.toByteArray(), "UTF-8");
+    }
+
     private void handle(Socket client) throws Exception {
-        client.setSoTimeout(3000);
-        BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), "UTF-8"));
-        String line = in.readLine();
+        client.setSoTimeout(15000);
+        InputStream in = new BufferedInputStream(client.getInputStream());
+        String line = readLine(in);
         if (line == null) return;
-        // Cabeçalhos: só para esvaziar a entrada.
+        long contentLength = 0;
         String h;
-        while ((h = in.readLine()) != null && h.length() > 0) { }
+        while ((h = readLine(in)) != null && h.length() > 0) {
+            int c = h.indexOf(':');
+            if (c > 0 && h.substring(0, c).trim().equalsIgnoreCase("Content-Length")) contentLength = parseLong(h.substring(c + 1), 0);
+        }
 
         String[] parts = line.split(" ");
         String target = parts.length > 1 ? parts[1] : "/";
@@ -103,9 +122,10 @@ public class CommandServer extends Thread {
             final String src = q.get("src");
             final long hold = parseLong(q.get("hold"), 0);
             final int a = (int) parseLong(q.get("a"), 0);
+            final boolean talk = "1".equals(q.get("talk"));
             view.post(new Runnable() {
                 public void run() {
-                    view.applyState(emo, text, detail, src, hold, a);
+                    view.applyState(emo, text, detail, src, hold, a, talk);
                 }
             });
             body = "ok";
@@ -120,6 +140,27 @@ public class CommandServer extends Thread {
                 }
             });
             body = "ok";
+        } else if ("/gif".equals(path) && line.startsWith("POST")) {
+            // GIF do quadrinho (GifTablet.gif do PC): POST com o arquivo no corpo; corpo vazio = remover.
+            if (contentLength > MAX_GIF) {
+                status = 413;
+                body = "too large";
+            } else {
+                byte[] data = new byte[(int) contentLength];
+                int off = 0;
+                while (off < data.length) {
+                    int n = in.read(data, off, data.length - off);
+                    if (n < 0) throw new Exception("corpo incompleto");
+                    off += n;
+                }
+                int qi2 = target.indexOf('?');
+                if (view.saveGif(data, qi2 >= 0 ? target.substring(qi2 + 1) : "")) {
+                    body = "ok";
+                } else {
+                    status = 400;
+                    body = "bad gif";
+                }
+            }
         } else {
             status = 404;
             body = "not found";
@@ -167,7 +208,7 @@ public class CommandServer extends Thread {
 
     private static void respond(OutputStream out, int status, String body) throws Exception {
         byte[] b = body.getBytes("UTF-8");
-        String head = "HTTP/1.0 " + status + (status == 200 ? " OK" : " Not Found") + "\r\n"
+        String head = "HTTP/1.0 " + status + (status == 200 ? " OK" : status == 413 ? " Too Large" : status == 400 ? " Bad Request" : " Not Found") + "\r\n"
                 + "Content-Type: text/plain; charset=utf-8\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
                 + "Content-Length: " + b.length + "\r\n"

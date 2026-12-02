@@ -61,6 +61,42 @@ function Stop-Agent {
   Write-Log 'servidor parado'
 }
 
+# ---------------------------------------------------------------- chat do Milestone
+# Servidor Java (milestone\server) que leva as mensagens do Milestone ao Claude Code.
+# Roda solto (javaw escondido); iniciar-chat.ps1 compila se preciso e não abre um segundo.
+$chatScript = Join-Path $dir 'milestone\iniciar-chat.ps1'
+$script:chatRestarts = @()
+
+function Test-Chat {
+  try {
+    $req = [System.Net.WebRequest]::Create('http://127.0.0.1:47810/ping')
+    $req.Proxy = $null
+    $req.Timeout = 800
+    $r = $req.GetResponse(); $r.Close()
+    return $true
+  } catch { return $false }
+}
+
+function Invoke-ChatScript([string]$extra) {
+  if (-not (Test-Path $chatScript)) { return }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo($ps, "-NoProfile -ExecutionPolicy Bypass -File `"$chatScript`" $extra")
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $p.WaitForExit(60000) | Out-Null
+}
+
+function Start-Chat {
+  if (Test-Chat) { return }
+  Invoke-ChatScript ''
+  Write-Log 'chat do Milestone iniciado'
+}
+
+function Stop-Chat {
+  Invoke-ChatScript '-Stop'
+  Write-Log 'chat do Milestone parado'
+}
+
 function Test-Tablet {
   try {
     $req = [System.Net.WebRequest]::Create('http://127.0.0.1:47800/ping')
@@ -102,10 +138,13 @@ $tray.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $miStatus = $menu.Items.Add('Sava Tablet')
 $miStatus.Enabled = $false
+$miChat = $menu.Items.Add('Chat do Milestone')
+$miChat.Enabled = $false
 $menu.Items.Add('-') | Out-Null
 $miToggle = $menu.Items.Add('Parar servidor')
 $miRestart = $menu.Items.Add('Reiniciar servidor')
 $miOpen = $menu.Items.Add('Abrir a Sava no tablet')
+$miGif = $menu.Items.Add('Atualizar GIF')
 $miLog = $menu.Items.Add('Ver registro (log)')
 $menu.Items.Add('-') | Out-Null
 $miExit = $menu.Items.Add('Sair (para o servidor)')
@@ -118,6 +157,7 @@ function Update-Status {
   elseif ($online) { $txt = 'Rodando · tablet conectado' }
   else { $txt = 'Rodando · tablet não encontrado' }
   $miStatus.Text = $txt
+  $miChat.Text = if (Test-Chat) { 'Chat do Milestone: ligado' } else { 'Chat do Milestone: desligado' }
   $tray.Text = "Sava Tablet: $txt"
   $tray.Icon = if ($online) { $iconOn } else { $iconOff }
   $miToggle.Text = if ($script:wanted) { 'Parar servidor' } else { 'Iniciar servidor' }
@@ -125,25 +165,46 @@ function Update-Status {
 }
 
 $miToggle.add_Click({
-  if ($script:wanted) { $script:wanted = $false; Stop-Agent }
-  else { $script:wanted = $true; Start-Agent }
+  if ($script:wanted) { $script:wanted = $false; Stop-Agent; Stop-Chat }
+  else { $script:wanted = $true; Start-Agent; Start-Chat }
   Update-Status
 })
 $miRestart.add_Click({
-  Stop-Agent; Start-Agent
+  Stop-Agent; Stop-Chat; Start-Agent; Start-Chat
   $tray.ShowBalloonTip(2000, 'Sava Tablet', 'Servidor reiniciado.', 'Info')
   Update-Status
 })
 $miOpen.add_Click({
   $adb = Find-Adb
   if ($adb) {
-    & $adb forward tcp:47800 tcp:47800 2>$null | Out-Null
-    & $adb shell am start -n com.savatablet.app/.MainActivity 2>$null | Out-Null
+    # Com outro aparelho no adb, "-s" escolhe o tablet (o agente grava o número de série dele).
+    $sel = @()
+    $sf = Join-Path $dir 'tablet-serial.txt'
+    if (Test-Path $sf) { $s = (Get-Content $sf -Raw).Trim(); if ($s) { $sel = @('-s', $s) } }
+    & $adb @sel forward tcp:47800 tcp:47800 2>$null | Out-Null
+    & $adb @sel shell am start -n com.savatablet.app/.MainActivity 2>$null | Out-Null
+  }
+})
+# Manda o GifTablet.gif da pasta para o quadrinho do tablet (sem o arquivo, tira o quadrinho).
+$miGif.add_Click({
+  if (-not (Test-Tablet)) {
+    $tray.ShowBalloonTip(4000, 'Sava Tablet', 'Tablet não conectado: não deu para enviar o GIF.', 'Warning')
+    return
+  }
+  [System.Windows.Forms.Cursor]::Current = [System.Windows.Forms.Cursors]::WaitCursor
+  try {
+    $msg = & (Join-Path $dir 'sava-gif.ps1')
+    Write-Log $msg
+    $tray.ShowBalloonTip(3000, 'Sava Tablet', $msg, 'Info')
+  } catch {
+    Write-Log "erro ao enviar o GIF: $($_.Exception.Message)"
+    $tray.ShowBalloonTip(5000, 'Sava Tablet', "Não deu para enviar o GIF: $($_.Exception.Message)", 'Warning')
   }
 })
 $miLog.add_Click({ if (Test-Path $logFile) { Start-Process notepad.exe $logFile } })
 $miExit.add_Click({
   Stop-Agent
+  Stop-Chat
   $tray.Visible = $false
   [System.Windows.Forms.Application]::Exit()
 })
@@ -167,10 +228,21 @@ $timer.add_Tick({
       $tray.ShowBalloonTip(5000, 'Sava Tablet', 'O servidor caiu várias vezes e foi parado. Veja o registro no menu.', 'Warning')
     }
   }
+  # Chat do Milestone: religa se caiu (no máximo 3 vezes a cada 10 min).
+  if ($script:wanted -and -not (Test-Chat)) {
+    $now = Get-Date
+    $script:chatRestarts = @($script:chatRestarts | Where-Object { ($now - $_).TotalMinutes -lt 10 })
+    if ($script:chatRestarts.Count -lt 3) {
+      $script:chatRestarts += $now
+      Write-Log 'chat do Milestone fora do ar; religando'
+      Start-Chat
+    }
+  }
   Update-Status
 })
 
 Start-Agent
+Start-Chat
 Update-Status
 $timer.Start()
 [System.Windows.Forms.Application]::Run()

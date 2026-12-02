@@ -32,8 +32,10 @@ GET http://127.0.0.1:47800/ping
 | `hold` | ms até voltar ao estado anterior (0 = fica) |
 | `a` | intensidade do movimento, 1 a 3 |
 
-No tablet: tocar na Sava faz ela reagir; sem eventos por 3 min ela volta a neutra, e após
-15 min dorme.
+No tablet: tocar na Sava faz ela reagir; sem eventos por 1 min ela volta a neutra, e após
+5 min dorme. Uma reação com `hold` (alerta, notificação, música, toque) acende um brilho nas
+bordas da tela com a cor da expressão, que some junto com a reação. Estados vindos do Claude
+Code (`src` começando com `Claude Code`) e as expressões neutra e sonolenta não acendem.
 
 ## Montar e instalar
 
@@ -61,12 +63,24 @@ a tarefa agendada **sava-tablet**, que abre o ícone da bandeja no login.
 **Ícone na bandeja** (a Sava colorida = tablet conectado; cinza = parado ou sem tablet), com
 Parar/Iniciar servidor, Reiniciar servidor, Abrir a Sava no tablet, Ver registro (log) e Sair.
 Ele inicia o agente e o reinicia se cair (até 5 vezes em 5 min; depois para e avisa).
+
+**Quadrinho com GIF:** coloque um arquivo em `%USERPROFILE%\SavaTablet\GifTablet.gif` e clique em
+**Atualizar GIF** no ícone da bandeja. O `sava-gif.ps1` reduz cada quadro para até 120 px, monta uma
+folha PNG em grade e manda para o tablet (`POST /gif?w=&h=&n=&cols=&d=`), que toca os quadros num
+quadrinho acima do relógio, à direita, e guarda o último. Sem o arquivo, o mesmo botão tira o
+quadrinho. O GIF não vai direto porque o decodificador do Android 4.0 falha com muitos arquivos.
+A bandeja também mantém o chat do Milestone (`%USERPROFILE%\SavaTablet\milestone\iniciar-chat.ps1`,
+de outro projeto) no ar; sem essa pasta, essa parte fica parada. A tarefa reabre a bandeja a cada
+5 min caso ela feche (ex.: ao voltar da hibernação).
 Erros do agente vão para `%USERPROFILE%\SavaTablet\agent.log`.
 
 O agente roda escondido e:
 
 - quando o tablet é conectado, liga o túnel USB e abre o app (e refaz o túnel se ele cair);
-- a cada 5 s manda CPU e RAM para o painel; acima de 90% por ~30 s, a Sava reage;
+- a cada 5 s manda CPU, RAM, GPU, disco e rede para o painel; com CPU ou RAM acima de 90%
+  (ou GPU acima de 85 °C) em 2 das últimas 3 medições, a Sava reage;
+- a cada 15 s lista os programas usando mais de 1,5 GB de RAM (memória privada, somando os
+  processos do mesmo programa); no painel, a linha da rede alterna com "Apps" a cada 5 s;
 - notificações novas dos navegadores (Zoho Cliq, Google Agenda...) aparecem no tablet;
 - quando muda a música ou o vídeo tocando no Windows (Spotify, navegador...), mostra a faixa.
 

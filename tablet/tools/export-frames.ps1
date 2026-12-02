@@ -79,4 +79,29 @@ foreach ($prop in $json.frames.PSObject.Properties) {
   $lines.Add("$id`t$motion`t$particles`t$($f.label)")
 }
 [IO.File]::WriteAllLines((Join-Path $Out 'index.txt'), $lines, (New-Object Text.UTF8Encoding($false)))
+
+# Fala (como no avatar.js): recortes da boca aberta (de cada quadro em talk.from) e da boca fechada
+# (talk.closedFrom), colados por cima do rosto enquanto ela responde. Saída: talk_open_<id>.png,
+# talk_closed.png e talk.txt (rect, from, closedFor, skip).
+$t = $json.talk
+if ($t) {
+  $r = @($t.rect | ForEach-Object { [int]$_ })
+  $rect = New-Object System.Drawing.Rectangle($r[0], $r[1], $r[2], $r[3])
+  function Save-Mouth([string]$id, [string]$name) {
+    $full = New-Object System.Drawing.Bitmap((Join-Path $Out "$id.png"))
+    $crop = $full.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $crop.Save((Join-Path $Out $name), [System.Drawing.Imaging.ImageFormat]::Png)
+    $crop.Dispose(); $full.Dispose()
+  }
+  $from = @($t.from)
+  foreach ($id in $from) { Save-Mouth $id "talk_open_$id.png" }
+  Save-Mouth $t.closedFrom 'talk_closed.png'
+  $tl = @(
+    "rect`t$($r -join ',')",
+    "from`t$($from -join ',')",
+    "closedFor`t$(@($t.closedFor) -join ',')",
+    "skip`t$(@($t.skip) -join ',')"
+  )
+  [IO.File]::WriteAllLines((Join-Path $Out 'talk.txt'), $tl, (New-Object Text.UTF8Encoding($false)))
+}
 "Exportados $($lines.Count) quadros em $Out"

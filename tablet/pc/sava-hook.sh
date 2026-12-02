@@ -59,5 +59,7 @@ enc() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/../%&/g'; }
 QS="emo=$(enc "$EMO")&text=$(enc "$TEXT")&detail=$(enc "$DETAIL")&src=$(enc "$SRC")&hold=$HOLD"
 send() { curl -s -m 1 -o /dev/null "$URL?$QS"; }
 # Se o túnel caiu (cabo reconectado, adb reiniciado), recria e tenta de novo.
-send || { "$ADB" forward tcp:$PORT tcp:$PORT >/dev/null 2>&1 && send; }
+# Com outro aparelho no adb, "-s" escolhe o tablet (o agente grava o número de série dele).
+SERIAL=$(tr -d '\r\n ' < "$HOME/SavaTablet/tablet-serial.txt" 2>/dev/null)
+send || { "$ADB" ${SERIAL:+-s "$SERIAL"} forward tcp:$PORT tcp:$PORT >/dev/null 2>&1 && send; }
 exit 0

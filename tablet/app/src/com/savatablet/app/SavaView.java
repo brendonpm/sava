@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Region;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -16,10 +17,14 @@ import android.os.SystemClock;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
@@ -45,6 +50,16 @@ public class SavaView extends View {
 
     private final Map<String, Frame> frames = new HashMap<String, Frame>();
 
+    // ---- fala (assets/frames/talk.txt): recortes de boca colados no rosto enquanto ela responde ----
+    private Rect talkRect;
+    private final ArrayList<String> talkFrom = new ArrayList<String>();
+    private final ArrayList<Bitmap> talkOpen = new ArrayList<Bitmap>();
+    private Bitmap talkClosed;
+    private String talkClosedFor = "", talkSkip = "";
+    private boolean talking, baseTalking, mouthOpen;
+    private int mouthVariant;
+    private long nextFlap;
+
     // ---- estado ----
     private Frame cur, prev;
     private long changedAt;          // início da troca de expressão (crossfade + movimento)
@@ -64,6 +79,26 @@ public class SavaView extends View {
     private int cpu = -1, ram = -1, gpu = -1, gpuTemp = -1, disk = -1, diskFree = -1;
     private long down = -1, up = -1;
     private String ramDetail = "", vramDetail = "";
+    // Quadrinho com o GIF do PC (GifTablet.gif), acima do relógio à direita. Sem GIF: não aparece.
+    // O PC converte o GIF em quadros prontos (folha PNG em grade + tempo de cada quadro), porque o
+    // decodificador de GIF do Android 4.0 falha com muitos arquivos.
+    private static class Anim {
+        Bitmap sheet;
+        int w, h, n, cols, total;
+        int[] ends; // fim acumulado de cada quadro, em ms
+    }
+
+    private volatile Anim gif;
+    private long gifStart;
+    private final RectF gifBox = new RectF();
+    private static final String GIF_FILE = "quadrinho.png", GIF_META = "quadrinho.txt";
+    private String heavyApps = ""; // "Opera 3,0 GB · Chrome 1,9 GB": programas acima de 1,5 GB
+
+    // Brilho nas bordas durante as reações temporárias (alertas, notificações, música, toque).
+    // Os estados do Claude Code não acendem a borda.
+    private int glowColor;
+    private long glowStart, glowUntil;
+    private static final long GLOW_IN_MS = 350, GLOW_OUT_MS = 800;
     private final TextPaint barPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private long statsAt;
     private final long createdAt = SystemClock.uptimeMillis(); // dá 3 min de folga ao abrir
@@ -108,6 +143,7 @@ public class SavaView extends View {
     public SavaView(Context ctx) {
         super(ctx);
         loadFrames();
+        loadGif();
         long now = SystemClock.uptimeMillis();
         cur = frames.get("neutro");
         changedAt = now;
@@ -156,12 +192,150 @@ public class SavaView extends View {
         } catch (Exception e) {
             // Sem quadros o app ainda mostra o painel; o build sempre os inclui.
         }
+        loadTalk();
+    }
+
+    /** GIF guardado da última vez (o app abre de novo com o mesmo quadrinho). */
+    private void loadGif() {
+        try {
+            File dir = getContext().getFilesDir();
+            File f = new File(dir, GIF_FILE), mf = new File(dir, GIF_META);
+            if (!f.exists() || !mf.exists()) return;
+            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(mf), "UTF-8"));
+            String meta = r.readLine();
+            r.close();
+            setGif(BitmapFactory.decodeFile(f.getAbsolutePath(), opts()), meta);
+        } catch (Throwable e) {
+            gif = null;
+        }
+    }
+
+    private static BitmapFactory.Options opts() {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return o;
+    }
+
+    /**
+     * Chamado pelo servidor (fora da thread da interface). data = folha PNG com os quadros em grade;
+     * meta = "w=96&h=80&n=40&cols=8&d=30,30,..." (tamanho do quadro, quantos, colunas, ms de cada um).
+     * Corpo vazio = tira o quadrinho.
+     */
+    public boolean saveGif(byte[] data, String meta) {
+        File dir = getContext().getFilesDir();
+        File f = new File(dir, GIF_FILE), mf = new File(dir, GIF_META);
+        if (data == null || data.length == 0) {
+            f.delete();
+            mf.delete();
+            gif = null;
+            return true;
+        }
+        Bitmap b = null;
+        try { b = BitmapFactory.decodeByteArray(data, 0, data.length, opts()); } catch (Throwable ignored) { }
+        if (!setGif(b, meta)) return false;
+        try {
+            FileOutputStream out = new FileOutputStream(f);
+            out.write(data);
+            out.close();
+            out = new FileOutputStream(mf);
+            out.write(meta.getBytes("UTF-8"));
+            out.close();
+        } catch (Exception ignored) { }
+        return true;
+    }
+
+    private boolean setGif(Bitmap sheet, String meta) {
+        if (sheet == null || meta == null) return false;
+        Map<String, String> q = new HashMap<String, String>();
+        for (String kv : meta.split("&")) {
+            int e = kv.indexOf('=');
+            if (e > 0) q.put(kv.substring(0, e), kv.substring(e + 1));
+        }
+        Anim a = new Anim();
+        a.w = (int) num(q, "w");
+        a.h = (int) num(q, "h");
+        a.n = (int) num(q, "n");
+        a.cols = (int) num(q, "cols");
+        if (a.w <= 0 || a.h <= 0 || a.n <= 0 || a.cols <= 0) return false;
+        String[] d = q.containsKey("d") ? q.get("d").split(",") : new String[0];
+        a.ends = new int[a.n];
+        for (int i = 0; i < a.n; i++) {
+            int ms = 100;
+            try { if (i < d.length) ms = Integer.parseInt(d[i].trim()); } catch (NumberFormatException ignored) { }
+            a.total += Math.max(20, ms);
+            a.ends[i] = a.total;
+        }
+        sheet.setDensity(Bitmap.DENSITY_NONE);
+        a.sheet = sheet;
+        gifStart = SystemClock.uptimeMillis();
+        gif = a;
+        return true;
+    }
+
+    private void drawGif(Canvas c, Anim a, long now, float u) {
+        float r = 10 * u;
+        fill.setColor(0x26ffffff);
+        c.drawRoundRect(gifBox, r, r, fill);
+        int t = (int) ((now - gifStart) % a.total), i = 0;
+        while (i < a.n - 1 && t >= a.ends[i]) i++;
+        src.set((i % a.cols) * a.w, (i / a.cols) * a.h, (i % a.cols + 1) * a.w, (i / a.cols + 1) * a.h);
+        float s = Math.min(gifBox.width() / a.w, gifBox.height() / a.h);
+        float dw = a.w * s, dh = a.h * s;
+        dst.set(gifBox.centerX() - dw / 2, gifBox.centerY() - dh / 2, gifBox.centerX() + dw / 2, gifBox.centerY() + dh / 2);
+        c.save();
+        path.reset();
+        path.addRoundRect(gifBox, r, r, Path.Direction.CW);
+        c.clipPath(path);
+        bmpPaint.setAlpha(255);
+        c.drawBitmap(a.sheet, src, dst, bmpPaint);
+        c.restore();
+        stroke.setStrokeWidth(2 * u);
+        stroke.setColor(0x2effffff);
+        c.drawRoundRect(gifBox, r, r, stroke);
+    }
+
+    private Bitmap asset(String name) throws Exception {
+        InputStream bi = getContext().getAssets().open(name);
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap b = BitmapFactory.decodeStream(bi, null, o);
+        bi.close();
+        if (b != null) b.setDensity(Bitmap.DENSITY_NONE);
+        return b;
+    }
+
+    private void loadTalk() {
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(getContext().getAssets().open("frames/talk.txt"), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) {
+                String[] c = line.split("\t", -1);
+                if (c.length < 2) continue;
+                if (c[0].equals("rect")) {
+                    String[] n = c[1].split(",");
+                    int x = Integer.parseInt(n[0]), y = Integer.parseInt(n[1]);
+                    talkRect = new Rect(x, y, x + Integer.parseInt(n[2]), y + Integer.parseInt(n[3]));
+                } else if (c[0].equals("from")) {
+                    for (String id : c[1].split(",")) {
+                        Bitmap b = asset("frames/talk_open_" + id + ".png");
+                        if (b != null) { talkFrom.add(id); talkOpen.add(b); }
+                    }
+                } else if (c[0].equals("closedFor")) talkClosedFor = "," + c[1] + ",";
+                else if (c[0].equals("skip")) talkSkip = "," + c[1] + ",";
+            }
+            r.close();
+            talkClosed = asset("frames/talk_closed.png");
+        } catch (Exception e) {
+            talkRect = null; // sem os recortes: ela só não mexe a boca
+        }
     }
 
     // ------------------------------------------------------------------ eventos
 
     /** Chamado na thread da interface quando chega um /state do PC. */
-    public void applyState(String emo, String newText, String newDetail, String src, long hold, int a) {
+    public void applyState(String emo, String newText, String newDetail, String src, long hold, int a, boolean talk) {
         long now = SystemClock.uptimeMillis();
         lastEventAt = now;
         lastActivityAt = now;
@@ -171,6 +345,9 @@ public class SavaView extends View {
         String s = src != null ? src : source;
         if (hold > 0) {
             holdUntil = now + hold;
+            boolean claude = s != null && s.startsWith("Claude Code");
+            if (!claude) startGlow(emo, now, holdUntil);
+            else if (glowUntil > now) glowUntil = Math.min(glowUntil, now + GLOW_OUT_MS); // apaga suave
         } else if (holdUntil > now) {
             // Há uma reação temporária na tela (alerta, notificação, música, toque): ela fica até o fim.
             // O estado novo vira a base e aparece quando a reação acabar. Antes, um evento do Claude
@@ -179,6 +356,7 @@ public class SavaView extends View {
             baseText = t;
             baseDetail = d;
             baseSrc = s;
+            baseTalking = talk;
             return;
         } else {
             holdUntil = 0;
@@ -186,7 +364,9 @@ public class SavaView extends View {
             baseText = t;
             baseDetail = d;
             baseSrc = s;
+            baseTalking = talk;
         }
+        talking = talk; // uma reação temporária (hold) chega com talk=0: a boca para durante ela
         text = t;
         detail = d;
         source = s;
@@ -209,6 +389,7 @@ public class SavaView extends View {
         diskFree = (int) num(s, "diskFree");
         down = num(s, "down");
         up = num(s, "up");
+        heavyApps = apps(s.get("apps"));
         ramDetail = pair(s.get("ramUsed"), s.get("ramTotal"));
         vramDetail = pair(s.get("vramUsed"), s.get("vramTotal"));
         if (statsAt == 0 && lastEventAt == 0 && holdUntil == 0) { // primeiro sinal do PC: sai do "Conecte o cabo"
@@ -222,6 +403,68 @@ public class SavaView extends View {
         String v = s.get(k);
         if (v == null) return -1;
         try { return Long.parseLong(v.trim()); } catch (NumberFormatException e) { return -1; }
+    }
+
+    /** "Opera:3.0|Chrome:1.9" -> "Opera 3,0 GB · Chrome 1,9 GB" */
+    private static String apps(String v) {
+        if (v == null || v.trim().length() == 0) return "";
+        StringBuilder b = new StringBuilder();
+        for (String it : v.split("\\|")) {
+            int i = it.lastIndexOf(':');
+            if (i <= 0) continue;
+            if (b.length() > 0) b.append(" · ");
+            b.append(it.substring(0, i)).append(' ').append(it.substring(i + 1).replace('.', ',')).append(" GB");
+        }
+        return b.toString();
+    }
+
+    /** Cor do brilho de cada expressão (0 = sem brilho). */
+    private static int glowFor(String emo) {
+        if (emo == null) return 0;
+        if (emo.equals("assustada") || emo.equals("raiva")) return 0xffff3b3b;
+        if (emo.equals("feliz")) return 0xffffd84d;
+        if (emo.equals("orgulhosa")) return 0xffffb84d;
+        if (emo.equals("empolgada")) return 0xffff9f40;
+        if (emo.equals("confusa")) return 0xffffc857;
+        if (emo.equals("apaixonada")) return 0xffff5fa8;
+        if (emo.equals("vergonha")) return 0xffff8ab4;
+        if (emo.equals("provocar")) return 0xffd46bff;
+        if (emo.equals("pensativa")) return 0xffa27bff;
+        if (emo.equals("triste")) return 0xff5b8cff;
+        if (emo.equals("surpresa")) return 0xff4de1ff;
+        if (emo.equals("piscadinha")) return 0xff5fe0c8;
+        if (emo.equals("contente")) return 0xff6fe39a;
+        if (emo.equals("entediada")) return 0xff9aa7c7;
+        if (emo.equals("reticente")) return 0xffb0bec5;
+        return 0; // neutro, sonolenta
+    }
+
+    private void startGlow(String emo, long now, long until) {
+        int col = glowFor(emo);
+        if (col == 0) return;
+        if (glowUntil <= now) glowStart = now; // já aceso: só troca a cor e o fim, sem piscar
+        glowColor = col;
+        glowUntil = until;
+    }
+
+    private void drawGlow(Canvas c, int w, int h, float u, long now) {
+        if (glowUntil <= now) return;
+        float a = Math.min(1f, (now - glowStart) / (float) GLOW_IN_MS);
+        a = Math.min(a, (glowUntil - now) / (float) GLOW_OUT_MS);
+        a *= 0.78f + 0.22f * (float) Math.sin(2 * Math.PI * ((now - glowStart) % 1400) / 1400.0);
+        int A = (int) (230 * Math.max(0, Math.min(1, a)));
+        if (A <= 0) return;
+        int c0 = (glowColor & 0x00ffffff) | (A << 24), c1 = glowColor & 0x00ffffff;
+        float g = 38 * u;
+        fill.setShader(new LinearGradient(0, 0, 0, g, c0, c1, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, g, fill);
+        fill.setShader(new LinearGradient(0, h, 0, h - g, c0, c1, Shader.TileMode.CLAMP));
+        c.drawRect(0, h - g, w, h, fill);
+        fill.setShader(new LinearGradient(0, 0, g, 0, c0, c1, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, g, h, fill);
+        fill.setShader(new LinearGradient(w, 0, w - g, 0, c0, c1, Shader.TileMode.CLAMP));
+        c.drawRect(w - g, 0, w, h, fill);
+        fill.setShader(null);
     }
 
     private static String pair(String used, String total) {
@@ -252,10 +495,13 @@ public class SavaView extends View {
                 baseText = text;
                 baseDetail = detail;
                 baseSrc = source;
+                baseTalking = talking;
             }
+            talking = false;
             lastActivityAt = now;
             sleeping = false;
             holdUntil = now + 3500;
+            startGlow(emos[i], now, holdUntil);
             text = lines[i];
             detail = "";
             setEmotion(emos[i], 2);
@@ -271,8 +517,10 @@ public class SavaView extends View {
             text = baseText;
             detail = baseDetail;
             source = baseSrc;
+            talking = baseTalking;
             setEmotion(baseEmo, 1);
         }
+        if (talking && now - lastActivityAt > IDLE_MS) talking = baseTalking = false; // resposta parou sem aviso
         if (holdUntil == 0 && !sleeping) {
             long idle = now - lastActivityAt;
             if (idle > SLEEP_MS) {
@@ -345,6 +593,7 @@ public class SavaView extends View {
         float fade = Math.min(1f, t / (float) FADE_MS);
         if (prev != null && fade < 1f) drawFrame(c, prev, 255);
         if (cur != null) drawFrame(c, cur, (int) (255 * (prev != null ? fade : 1f)));
+        if (cur != null) drawMouth(c, cur.id, now, (int) (255 * (prev != null ? fade : 1f)));
         if (fade >= 1f) prev = null;
         c.restore();
 
@@ -356,6 +605,7 @@ public class SavaView extends View {
         c.restore();
 
         drawPanel(c, w, h, u, card.right + 34 * u, now);
+        drawGlow(c, w, h, u, now);
 
         if (running) postInvalidateDelayed(33);
     }
@@ -365,6 +615,31 @@ public class SavaView extends View {
         dst.set(card);
         bmpPaint.setAlpha(alpha);
         c.drawBitmap(f.bmp, src, dst, bmpPaint);
+    }
+
+    /** Boca abrindo e fechando enquanto ela responde (mesma lógica do _drawFrame/_flapMouth do avatar.js). */
+    private void drawMouth(Canvas c, String id, long now, int alpha) {
+        if (!talking || talkRect == null || talkOpen.isEmpty() || talkSkip.contains("," + id + ",")) return;
+        if (now >= nextFlap) {
+            mouthOpen = !mouthOpen;
+            if (mouthOpen) mouthVariant = rnd.nextInt(1000);
+            long pause = !mouthOpen && rnd.nextFloat() < 0.18f ? 220 : 0;
+            nextFlap = now + 90 + rnd.nextInt(90) + pause;
+        }
+        Bitmap p = null;
+        if (mouthOpen) {
+            ArrayList<Bitmap> opts = new ArrayList<Bitmap>();
+            for (int i = 0; i < talkOpen.size(); i++) if (!talkFrom.get(i).equals(id)) opts.add(talkOpen.get(i));
+            if (!opts.isEmpty()) p = opts.get(mouthVariant % opts.size());
+        } else if (talkClosedFor.contains("," + id + ",") || talkFrom.contains(id)) {
+            p = talkClosed; // quadros já de boca aberta fecham a boca entre as sílabas
+        }
+        if (p == null) return;
+        float k = card.width() / 256f; // os recortes estão nas coordenadas do quadro 256x256
+        dst.set(card.left + talkRect.left * k, card.top + talkRect.top * k, card.left + talkRect.right * k, card.top + talkRect.bottom * k);
+        src.set(0, 0, p.getWidth(), p.getHeight());
+        bmpPaint.setAlpha(alpha);
+        c.drawBitmap(p, src, dst, bmpPaint);
     }
 
     private void drawPanel(Canvas c, int w, int h, float u, float x, long now) {
@@ -392,9 +667,17 @@ public class SavaView extends View {
         float clockY = hasStats ? h - 128 * u : h - 46 * u;
         float textBottom = clockY - 44 * u;
 
-        // textos de estado (cortados para não invadir o rodapé)
+        // quadrinho do GIF: canto direito, logo acima do relógio
+        Anim m = gif;
+        if (m != null) {
+            float g = 96 * u, gb = clockY - 42 * u;
+            gifBox.set(x + pw - g, gb - g, x + pw, gb);
+        }
+
+        // textos de estado (cortados para não invadir o rodapé nem o quadrinho)
         c.save();
         c.clipRect(x, 0, x + pw, textBottom);
+        if (m != null) c.clipRect(gifBox.left - 8 * u, gifBox.top - 8 * u, gifBox.right, gifBox.bottom, Region.Op.DIFFERENCE);
         float y = 34 * u;
         if (source != null && source.length() > 0) {
             c.drawText(source.toUpperCase(Locale.getDefault()), x, y + 12 * u, srcPaint);
@@ -410,6 +693,7 @@ public class SavaView extends View {
         detailLayout.draw(c);
         c.restore();
         c.restore();
+        if (m != null) drawGif(c, m, now, u);
 
         // relógio e, ao lado, o nome da expressão
         String hhmm = clock.format(new Date());
@@ -426,17 +710,29 @@ public class SavaView extends View {
 
         if (hasStats) {
             // rede (esquerda) e temperatura da GPU (direita)
+            // Com programas acima de 1,5 GB, a linha alterna a cada 5 s entre a rede e esses programas.
             barPaint.setTextSize(14 * u);
-            barPaint.setColor(0xccf2f7f8);
-            c.drawText("Rede", x, netY, barPaint);
-            float nx = x + barPaint.measureText("Rede") + 10 * u;
-            barPaint.setColor(0x99cfe6ea);
-            c.drawText("↓ " + rate(down) + "   ↑ " + rate(up), nx, netY, barPaint);
+            float rightW = 0;
             if (gpuTemp >= 0) {
                 String tt = "GPU " + gpuTemp + " °C";
                 barPaint.setColor(gpuTemp >= 85 ? 0xffff6b6b : (gpuTemp >= 75 ? 0xffffc857 : 0xccf2f7f8));
+                rightW = barPaint.measureText(tt) + 12 * u;
                 c.drawText(tt, x + pw - barPaint.measureText(tt), netY, barPaint);
             }
+            boolean showApps = heavyApps.length() > 0 && (now / 5000) % 2 == 1;
+            String head = showApps ? "Apps" : "Rede";
+            barPaint.setColor(showApps ? 0xffffc857 : 0xccf2f7f8);
+            c.drawText(head, x, netY, barPaint);
+            float nx = x + barPaint.measureText(head) + 10 * u;
+            barPaint.setColor(0x99cfe6ea);
+            String body = showApps ? heavyApps : "↓ " + rate(down) + "   ↑ " + rate(up);
+            float room = x + pw - rightW - nx;
+            while (showApps && body.length() > 0 && barPaint.measureText(body) > room) {
+                int cut = body.lastIndexOf(" · "); // tira o último programa até caber
+                body = cut > 0 ? body.substring(0, cut) : TextUtils.ellipsize(body, barPaint, room, TextUtils.TruncateAt.END).toString();
+                if (cut <= 0) break;
+            }
+            c.drawText(body, nx, netY, barPaint);
 
             // grade 2x2: CPU | RAM / GPU | Disco
             float gap = 16 * u, cw = (pw - gap) / 2f;
