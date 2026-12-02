@@ -309,5 +309,17 @@
     "fr": "Ouf… l'IA a atteint sa limite d'utilisation. On fait une petite pause ? 😵‍💫",
     "de": "Puh… die KI hat ihr Nutzungslimit erreicht. Zeit für eine kleine Pause? 😵‍💫",
     "ja": "ふう…AIが利用上限に達したみたい。ちょっと休憩しよう？😵‍💫"
+  },
+  "opt_moments": {
+    "en": "Full-body moments: she dances once in a while (when idle or celebrating)",
+    "pt_BR": "Momentos de corpo inteiro: ela dança de vez em quando (parada ou comemorando)",
+    "es": "Momentos de cuerpo entero: baila de vez en cuando (en reposo o celebrando)",
+    "fr": "Moments en pied : elle danse de temps en temps (au repos ou pour fêter)",
+    "de": "Ganzkörper-Momente: Sie tanzt ab und zu (in Pausen oder zum Feiern)",
+    "ja": "全身モーション：ときどきダンスします（待機中やお祝いのとき）"
+  },
+  "opt_dance": {
+    "en": "Simulate dance", "pt_BR": "Simular dança", "es": "Simular baile",
+    "fr": "Simuler la danse", "de": "Tanz simulieren", "ja": "ダンスをシミュレート"
   }
 }

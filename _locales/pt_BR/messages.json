@@ -62,5 +62,7 @@
   "opt_sitesReload": { "message": "Pronto! Recarregue a aba do site para a Sava aparecer." },
   "opt_reactUser": { "message": "Reagir ao tom das minhas mensagens (obrigado = feliz, bronca = triste)" },
   "opt_reactLimit": { "message": "Ficar exausta quando a IA atingir o limite de uso" },
-  "toastLimit": { "message": "Ufa… a IA chegou no limite de uso. Vamos dar uma pausa? 😵‍💫" }
+  "toastLimit": { "message": "Ufa… a IA chegou no limite de uso. Vamos dar uma pausa? 😵‍💫" },
+  "opt_moments": { "message": "Momentos de corpo inteiro: ela dança de vez em quando (parada ou comemorando)" },
+  "opt_dance": { "message": "Simular dança" }
 }

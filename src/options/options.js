@@ -238,7 +238,7 @@
     save();
   });
 
-  for (const key of ['effects', 'reactToTyping', 'reactToUser', 'reactToLimit', 'useKeywords', 'hideTag', 'showLabel', 'debug']) {
+  for (const key of ['effects', 'moments', 'reactToTyping', 'reactToUser', 'reactToLimit', 'useKeywords', 'hideTag', 'showLabel', 'debug']) {
     $(key).checked = !!settings[key];
     $(key).addEventListener('change', (e) => { settings[key] = e.target.checked; save(); });
   }
@@ -265,6 +265,10 @@
       avatar.setThinking(false);
       avatar.setEmotion('neutro');
     }, 3000);
+  });
+  $('dance').addEventListener('click', () => {
+    avatar.wake(true);
+    avatar.playMoment('dance');
   });
   $('nap').addEventListener('click', () => {
     avatar.sleep();

@@ -73,8 +73,10 @@
       display: block; border-radius: 14px;
       box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 2px rgba(255,255,255,.18);
       background: #3b98a2;
+      transition: opacity .18s ease;
     }
     canvas.pixelated { image-rendering: pixelated; }
+    canvas.fading { opacity: 0; }
     .label {
       padding: 2px 8px; border-radius: 999px;
       background: rgba(20,16,32,.82); color: #f2ecff; letter-spacing: .02em;
@@ -309,8 +311,10 @@
 
     _applySettings() {
       const s = this.settings.size;
+      // durante um "momento" de corpo inteiro o quadro fica mais alto (mesma largura)
+      const m = this.moment && this.moment.start ? this.moment.m : null;
       this.canvas.style.width = s + 'px';
-      this.canvas.style.height = s + 'px';
+      this.canvas.style.height = (m ? Math.round((s * m.h) / m.w) : s) + 'px';
       this.canvas.classList.toggle('pixelated', s >= this.pack.cell.w);
       this.label.hidden = !this.settings.showLabel && !this.debugText;
       if (this.settings.effects === false) this.particles = [];
@@ -375,6 +379,7 @@
 
     setTalking(on) {
       if (this.talking === on) return;
+      if (on) this.stopMoment(); // a IA começou a falar: volta ao rosto
       this.talking = on;
       this.wrap.classList.toggle('talking', on);
       clearTimeout(this.timers.mouth);
@@ -385,6 +390,7 @@
     /** Pensando: entre o envio da mensagem e o começo da resposta. */
     setThinking(on) {
       if (on === this.thinking) return;
+      if (on) this.stopMoment();
       this.thinking = on;
       if (on) {
         this.wake(true);
@@ -396,6 +402,7 @@
     /** Cochilo depois de um tempo sem atividade. */
     sleep() {
       if (this.sleeping) return;
+      this.stopMoment();
       this.sleeping = true;
       this.wrap.classList.add('sleeping');
       this.setEmotion(this.frameFor('sonolenta') ? 'sonolenta' : 'neutro', { intensity: 1 });
@@ -430,6 +437,61 @@
       this.toastEl.classList.add('show');
       clearTimeout(this.timers.toast);
       this.timers.toast = setTimeout(() => this.toastEl.classList.remove('show'), ms);
+    }
+
+    // ---------- "momentos" de corpo inteiro (ex.: a dancinha) ----------
+    /** Afasta a câmera e toca o momento (corpo inteiro) por alguns ciclos; depois volta ao rosto. */
+    playMoment(name = 'dance') {
+      const m = this.pack.moments && this.pack.moments[name];
+      if (!m || this.moment || !this.effects) return false;
+      if (globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      if (this.talking || this.thinking || this.sleeping) return false;
+      this.moment = { name, m, start: 0 };
+      this._fadeSwap(() => {
+        this.canvas.width = m.w;
+        this.canvas.height = m.h;
+        this.moment.start = performance.now();
+        this.particles = [];
+        this._applySettings();
+        this._restorePos(this._pos); // cresce para cima, sem sair do canto
+      });
+      const total = ((m.frames.length * m.loops) / m.fps) * 1000;
+      this.timers.momentEnd = setTimeout(() => this.stopMoment(), total + 200);
+      return true;
+    }
+
+    /** Volta ao rosto (no fim do momento, ou quando algo mais importante acontece). */
+    stopMoment() {
+      if (!this.moment) return;
+      clearTimeout(this.timers.momentEnd);
+      if (!this.moment.start) {
+        // ainda nem tinha trocado de quadro: só cancela
+        clearTimeout(this.timers.fade);
+        this.canvas.classList.remove('fading');
+        this.moment = null;
+        return;
+      }
+      this._fadeSwap(() => {
+        this.moment = null;
+        this.canvas.width = this.pack.cell.w;
+        this.canvas.height = this.pack.cell.h;
+        this.ctx.imageSmoothingEnabled = false;
+        this.prevFrameId = null;
+        this.changedAt = performance.now();
+        this._applySettings();
+        this._restorePos(this._pos);
+      });
+    }
+
+    get inMoment() { return !!this.moment; }
+
+    _fadeSwap(swap) {
+      clearTimeout(this.timers.fade);
+      this.canvas.classList.add('fading');
+      this.timers.fade = setTimeout(() => {
+        swap();
+        this.canvas.classList.remove('fading');
+      }, 180);
     }
 
     show() { this.wrap.classList.remove('hidden'); }
@@ -640,6 +702,14 @@
       this.lastNow = now;
       const ctx = this.ctx;
       ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      if (this.moment && this.moment.start) {
+        // momento de corpo inteiro: só os quadros da animação, no ritmo do momento
+        const m = this.moment.m;
+        const i = Math.floor(((now - this.moment.start) / 1000) * m.fps) % m.frames.length;
+        ctx.drawImage(m.frames[i], 0, 0);
+        this.raf = requestAnimationFrame(this._loop);
+        return;
+      }
       const k = Math.min(1, (now - this.changedAt) / FADE_MS);
       if (this.prevFrameId && k < 1) {
         this._drawFrame(ctx, this.prevFrameId, now);

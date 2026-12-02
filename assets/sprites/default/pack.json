@@ -24,6 +24,9 @@
     "piscadinha": { "sheet": "sheet2.webp", "x": 456, "y": 813, "w": 399, "h": 369, "fit": [0.684, 20, -2],  "label": "Piscadinha", "motion": "tilt", "particles": "stars" },
     "entediada":  { "sheet": "sheet2.webp", "x": 891, "y": 813, "w": 397, "h": 369, "fit": [0.684, 18, -2],  "label": "Entediada", "motion": "sink", "particles": "sigh" }
   },
+  "moments": {
+    "dance": { "sheet": "dance.png", "frame": [256, 384], "count": 9, "fps": 4, "loops": 2 }
+  },
   "overlayReference": "neutro",
   "overlays": [
     { "id": "veia", "frame": "raiva", "rect": [40, 8, 44, 64], "anim": "pulse",

@@ -348,6 +348,26 @@
       };
     }
 
+    // "Momentos" de corpo inteiro: uma tira de quadros (ex.: a dancinha) tocada em loop.
+    //   moments: { dance: { sheet: "dance.png", frame: [w, h], count: 9, fps: 4, loops: 2 } }
+    // Se a imagem não carregar, o momento simplesmente não existe (a Sava segue só com o rosto).
+    const moments = {};
+    for (const [name, m] of Object.entries(meta.moments || {})) {
+      try {
+        const bmp = await loadBitmap(baseUrl + m.sheet);
+        const [fw, fh] = m.frame;
+        const list = [];
+        for (let i = 0; i < m.count; i++) {
+          const c = makeCanvas(fw, fh);
+          c.getContext('2d').drawImage(bmp, i * fw, 0, fw, fh, 0, 0, fw, fh);
+          list.push(c);
+        }
+        moments[name] = { frames: list, w: fw, h: fh, fps: m.fps || 4, loops: m.loops || 2 };
+      } catch (e) {
+        console.warn('[Sava] momento sem imagem:', name, e);
+      }
+    }
+
     return {
       id: meta.id,
       name: meta.name,
@@ -356,6 +376,7 @@
       frameIds: Object.keys(meta.frames),
       blink: meta.blink && buildBlink(meta.blink, raw),
       talk,
+      moments,
       meta,
     };
   }

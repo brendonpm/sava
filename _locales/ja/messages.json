@@ -62,5 +62,7 @@
   "opt_sitesReload": { "message": "完了！サイトのタブを再読み込みするとSavaが表示されます。" },
   "opt_reactUser": { "message": "自分のメッセージの口調に反応する（お礼＝うれしい、叱る＝かなしい）" },
   "opt_reactLimit": { "message": "AIが利用上限に達したらへとへとになる" },
-  "toastLimit": { "message": "ふう…AIが利用上限に達したみたい。ちょっと休憩しよう？😵‍💫" }
+  "toastLimit": { "message": "ふう…AIが利用上限に達したみたい。ちょっと休憩しよう？😵‍💫" },
+  "opt_moments": { "message": "全身モーション：ときどきダンスします（待機中やお祝いのとき）" },
+  "opt_dance": { "message": "ダンスをシミュレート" }
 }

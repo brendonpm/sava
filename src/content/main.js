@@ -87,6 +87,12 @@
       else result = CA.detect.detect(CA.tagHider.readableText(el), settings);
       log('streaming terminou ->', result);
       avatar.setEmotion(result.emotion, { intensity: result.intensity, returnAfter: settings.returnToNeutralMs });
+      // comemoração: resposta muito feliz/empolgada vira uma dancinha de corpo inteiro
+      const frame = avatar.frameFor(result.emotion);
+      if (settings.moments !== false && result.intensity >= 3 && CELEBRATE.has(frame)) {
+        clearTimeout(celebrateTimer);
+        celebrateTimer = setTimeout(() => { if (!(watcher && watcher.streaming)) avatar.playMoment('dance'); }, 1500);
+      }
       mirror(result.emotion, 'answered', result.intensity);
     },
   };
@@ -101,8 +107,15 @@
   };
   const hasText = (ed) => !!(ed && ('value' in ed ? ed.value : ed.textContent || '').trim());
 
+  // "momentos" de corpo inteiro (dancinha): uma vez por período parado, ou para comemorar
+  const CELEBRATE = new Set(['empolgada', 'feliz', 'apaixonada', 'orgulhosa']);
+  const MOMENT_IDLE_MS = 45000;
+  let momentDone = false;
+  let celebrateTimer = null;
+
   function activity() {
     lastActivity = Date.now();
+    momentDone = false;
     if (avatar && avatar.sleeping) avatar.wake();
   }
 
@@ -134,6 +147,7 @@
     activity();
     const ed = editableOf(e.target);
     if (!ed) return;
+    avatar.stopMoment(); // começou a digitar: volta ao rosto
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && hasText(ed)) onSend(textOf(ed));
     else if (settings.reactToTyping && (e.key.length === 1 || e.key === 'Backspace')) avatar.nudge();
   }
@@ -336,6 +350,16 @@
     ];
     avatar.setDebugText(parts.join(' · '));
   }, 1000);
+
+  // ---------- dancinha quando fica parada ----------
+  setInterval(() => {
+    if (!avatar || settings.moments === false || momentDone || avatar.inMoment) return;
+    if (avatar.sleeping || avatar.thinking || (watcher && watcher.streaming) || document.hidden) return;
+    if (Date.now() - lastActivity > MOMENT_IDLE_MS) {
+      momentDone = true;
+      if (avatar.playMoment('dance')) log('dancinha');
+    }
+  }, 3000);
 
   // ---------- cochilo ----------
   setInterval(() => {
