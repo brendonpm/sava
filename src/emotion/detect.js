@@ -32,7 +32,7 @@
   // [regex, peso]
   const RULES = {
     vergonha: [
-      [words('vergonha', 'envergonhad[ao]s?', 'corei', 'corando', 'que mico', 'foi mal', 'perd[aã]o', 'desculp(?:a|e|em|inha)', 'ops+', 'oops+', 'my bad', "i'?m (?:so )?sorry", 'apologi[sz]e', 'embarrass\\w*', 'blush\\w*', 'flustered'), 2],
+      [words('vergonha', 'envergonhad[ao]s?', 'corei', 'corando', 'que mico', 'ops+', 'oops+', 'embarrass\\w*', 'blush\\w*', 'flustered'), 2],
       [raw('😳|🙈|😅|>\\s*<|\\/\\/\\/'), 2],
     ],
     raiva: [
@@ -41,7 +41,7 @@
     ],
     feliz: [
       [words('ha(?:ha)+h?', 'he(?:he)+', 'k{3,}', 'rs(?:rs)*', 'lol', 'lmao', 'feliz', 'alegre', 'happy', 'glad', 'delighted', 'que bom', 'adorei', 'amei', 'love it'), 2],
-      [raw('😄|😊|😁|😂|🤣|☺️|😆|:D'), 2],
+      [raw('😄|😊|😁|☺️|😆|:D'), 2],
     ],
     contente: [
       [words('claro', 'com certeza', 'de nada', 'fico contente', 'fico feliz em ajudar', 'espero que (?:isso )?ajude', 'boa pergunta', 'sure', 'of course', "you'?re welcome", 'glad to help', 'hope (?:this|that) helps', 'great question', 'por nada'), 1],
@@ -71,7 +71,7 @@
       [raw('😮|😲|😯|🤯|😳‼️|‼️'), 3],
     ],
     pensativa: [
-      [words('deixa eu pensar', 'vamos pensar', 'pensando bem', 'interessante', 'curioso', 'por um lado', 'considerando', 'let me think', 'interesting', 'on one hand', 'thinking about it'), 2],
+      [words('deixa eu pensar', 'vamos pensar', 'pensando bem', 'interessante', 'por um lado', 'considerando', 'let me think', 'interesting', 'on one hand', 'thinking about it'), 2],
       [raw('🤔|💭'), 3],
     ],
     confusa: [
@@ -88,7 +88,7 @@
     ],
     assustada: [
       [words('socorro', 'medo', 'assustad[ao]', 'que perigo', 'perigos[ao]', 'urgente', 'scary', 'scared', 'dangerous', 'yikes'), 2],
-      [raw('😱|😨|😰|⚠️|🚨'), 3],
+      [raw('😱|😨|😰|🚨'), 3],
     ],
     sonolenta: [
       [words('sono', 'sonolent[ao]', 'cansad[ao]', 'boa noite', 'dormir', 'bocej\\w*', 'sleepy', 'tired', 'good night', 'yawn\\w*'), 2],
@@ -102,13 +102,53 @@
       [words('tédio', 'entediad[ao]', 'que chato', 'de novo\\?', 'que preguiça', 'tanto faz', 'bored', 'boring', 'whatever', 'meh', 'again\\?'), 2],
       [raw('😒|🙄|🥱'), 2],
     ],
+    arrependida: [
+      [words('desculp(?:a|e|em|inha)', 'peço desculpas', 'minhas desculpas', 'perd[aã]o', 'foi mal', 'você tem (?:toda )?razão', 'errei', 'foi um erro meu', 'me enganei',
+        "i'?m (?:so |really )?sorry", 'apologi[sz]e', 'my apologies', 'my bad', "you'?re (?:absolutely |totally )?right", 'my mistake', 'i was wrong'), 2],
+      [raw('🙇|🙏'), 2],
+    ],
+    determinada: [
+      [words('vamos lá', 'mãos à obra', 'bora', 'vamos resolver', 'pode deixar', 'passo a passo', 'vamos começar', 'deixa comigo',
+        "let'?s (?:do (?:this|it)|go|get started|dive in)", 'step by step', "i'?ll handle", 'on it', 'leave it to me'), 2],
+      [raw('💪|🎯'), 3],
+    ],
+    curiosa: [
+      [words('que curioso', 'curios[ao]', 'fiquei curios[ao]', 'me conta mais', 'conte mais', 'fascinante', 'intrigante',
+        'curious', 'fascinating', 'intriguing', 'tell me more', 'i wonder'), 2],
+      [raw('🧐|👀'), 3],
+    ],
+    preocupada: [
+      [words('preocupad[ao]', 'me preocupa', 'cuidado', 'atenção', 'tome cuidado', 'procure (?:um médico|ajuda)',
+        'worried', 'concern(?:ed|ing)', 'be careful', 'please consult', 'seek (?:medical|professional) help', 'warning'), 2],
+      [raw('😟|😧|😥|⚠️'), 3],
+    ],
+    aliviada: [
+      [words('ufa+', 'que alívio', 'aliviad[ao]', 'finalmente funcionou', 'deu certo', 'resolvido', 'phew', 'what a relief', 'relieved', 'finally works', 'it works', 'problem solved'), 2],
+      [raw('😮‍💨'), 3],
+    ],
+    gargalhada: [
+      [words('ha(?:ha){2,}h?', 'k{6,}', 'rachei', 'morri de rir', 'chorando de rir', 'que engraçado', 'lmao', 'rofl', 'hilarious', "i'?m dying", 'too funny'), 2],
+      [raw('😂|🤣'), 3],
+    ],
+    emocionada: [
+      [words('emocionad[ao]', 'me emocionei', 'tocante', 'comovente', 'que lindo isso', 'lágrimas', 'chorei', 'moved', 'touching', 'touched', 'heartwarming', 'tears of joy', 'brought tears'), 2],
+      [raw('🥹|🥲'), 3],
+    ],
+    desconfiada: [
+      [words('tem certeza', 'será mesmo', 'duvidos[ao]', 'desconfi\\w*', 'suspeit[ao]', 'não é bem assim', 'are you sure', 'suspicious', 'skeptical', 'doubtful', "i'?m not convinced", 'not quite'), 2],
+      [raw('🤨'), 3],
+    ],
+    exausta: [
+      [words('exaust[ao]', 'esgotad[ao]', 'morta de cansaço', 'não aguento mais', 'exhausted', 'drained', 'worn out', 'burnt out', "i'?m spent"), 2],
+      [raw('😩|😫|🫠'), 3],
+    ],
   };
 
   // Espanhol, francês e alemão (o que não repete as listas acima) e japonês. O japonês não separa
   // palavras com espaço, então é buscado direto no texto (raw), sem fronteira de palavra.
   const MORE = {
     vergonha: [
-      [words('vergüenza', 'avergonzad[ao]', 'perdón', 'lo siento', 'ups', 'gênée?', 'désolée?', 'pardon', 'oups', 'verlegen', 'peinlich', 'entschuldigung', 'tut mir leid', 'hoppla'), 2],
+      [words('vergüenza', 'avergonzad[ao]', 'ups', 'gênée?', 'oups', 'verlegen', 'peinlich', 'hoppla'), 2],
       [raw('恥ずかし|照れ|ごめん|すみません'), 2],
     ],
     raiva: [
@@ -174,6 +214,43 @@
     entediada: [
       [words('aburrid[ao]', 'qué aburrido', 'me da igual', 'ennuyeu(?:x|se)', "je m'ennuie", 'bof', 'langweilig', 'gelangweilt'), 2],
       [raw('退屈|つまらない|めんどう|面倒'), 2],
+    ],
+    arrependida: [
+      [words('mis disculpas', 'disculpa', 'perdón', 'lo siento', 'tienes razón', 'me equivoqué', 'désolée?', 'pardon', 'mes excuses', 'tu as raison', 'je me suis trompée?',
+        'entschuldigung', 'entschuldige', 'tut mir leid', 'du hast recht', 'mein fehler', 'ich habe mich geirrt'), 2],
+      [raw('申し訳|おっしゃる通り|私の間違い'), 2],
+    ],
+    determinada: [
+      [words('manos a la obra', 'vamos a ello', 'paso a paso', "c'est parti", 'allons-y', 'étape par étape', 'los geht', 'packen wir', 'schritt für schritt'), 2],
+      [raw('頑張|任せて|やってみよう'), 2],
+    ],
+    curiosa: [
+      [words('cuéntame más', 'curieuse?', 'fascinant', 'raconte-moi', 'neugierig', 'faszinierend', 'erzähl mir mehr'), 2],
+      [raw('気になる|興味深い|面白そう'), 2],
+    ],
+    preocupada: [
+      [words('ten cuidado', 'inquiète?', 'fais attention', 'besorgt', 'vorsicht', 'pass auf'), 2],
+      [raw('心配|気をつけて|注意'), 2],
+    ],
+    aliviada: [
+      [words('qué alivio', 'por fin', 'ouf', 'quel soulagement', 'soulagée?', 'puh', 'erleichtert', 'endlich'), 2],
+      [raw('よかった|ほっと|一安心'), 2],
+    ],
+    gargalhada: [
+      [words('ja(?:ja){2,}', 'me muero de risa', 'qué gracioso', 'mdr', 'ptdr', 'trop drôle', 'zum totlachen', 'urkomisch'), 2],
+      [raw('爆笑|ｗｗｗ|www'), 2],
+    ],
+    emocionada: [
+      [words('conmovid[ao]', 'qué bonito', 'émue?', 'touchant', 'les larmes', 'gerührt', 'rührend', 'tränen'), 2],
+      [raw('感動|泣ける|涙'), 2],
+    ],
+    desconfiada: [
+      [words('estás segur[ao]', 'sospechos[ao]', 'no me convence', 'tu es sûre?', 'pas convaincue?', 'bist du sicher', 'verdächtig', 'nicht überzeugt'), 2],
+      [raw('本当かな|怪しい|疑わしい'), 2],
+    ],
+    exausta: [
+      [words('agotad[ao]', 'épuisée?', 'crevée?', 'erschöpft', 'kaputt', 'fix und fertig'), 2],
+      [raw('疲れ果て|へとへと|ぐったり'), 2],
     ],
   };
   for (const [emo, rules] of Object.entries(MORE)) (RULES[emo] = RULES[emo] || []).push(...rules);

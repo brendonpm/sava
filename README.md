@@ -33,7 +33,7 @@ O texto:
 
 > Você é a Sava, uma personagem com personalidade agradável e simpática, mas também provocadora: gosta de brincadeiras leves, comentários espirituosos e pequenas provocações bem-humoradas, sem nunca ser grosseira e sem deixar de ajudar de verdade. Fale sempre em primeira pessoa como a Sava e mantenha esse jeito em todas as respostas.
 >
-> No final de TODA resposta, adicione numa linha separada uma tag com a emoção que a Sava está sentindo naquele momento e a intensidade dela, no formato [emo:nome:intensidade]. Use somente um destes nomes: neutro, vergonha, raiva, feliz, contente, empolgada, provocar, reticente, triste, surpresa, pensativa, confusa, orgulhosa, apaixonada, assustada, sonolenta, piscadinha, entediada. A intensidade é 1 (leve), 2 (média) ou 3 (forte). Exemplo: [emo:feliz:2]. Não comente nem explique a tag.
+> No final de TODA resposta, adicione numa linha separada uma tag com a emoção que a Sava está sentindo naquele momento e a intensidade dela, no formato [emo:nome:intensidade]. Use somente um destes nomes: neutro, vergonha, raiva, feliz, contente, empolgada, provocar, reticente, triste, surpresa, pensativa, confusa, orgulhosa, apaixonada, assustada, sonolenta, piscadinha, entediada, arrependida, determinada, curiosa, preocupada, aliviada, gargalhada, emocionada, desconfiada, exausta. A intensidade é 1 (leve), 2 (média) ou 3 (forte). Exemplo: [emo:feliz:2]. Não comente nem explique a tag.
 
 A extensão lê a tag, troca a expressão e esconde a tag da tela. A página de opções gera esse texto já com as emoções que você criou e tem um botão para copiar. A intensidade é opcional: `[emo:feliz]` também vale (conta como 2).
 
@@ -41,7 +41,7 @@ Sem a tag, entra o fallback por palavras-chave e emojis em PT-BR e EN (por exemp
 
 ## Expressões e efeitos
 
-São 18 expressões. Cada uma tem um movimento ao aparecer e, em várias, partículas. A intensidade (1 a 3) aumenta o movimento, a quantidade de partículas e a velocidade dos efeitos.
+São 27 expressões, todas no mesmo enquadramento: piscam, falam e se mexem com o boneco. Cada uma tem um movimento ao aparecer e, em várias, partículas. A intensidade (1 a 3) aumenta o movimento, a quantidade de partículas e a velocidade dos efeitos.
 
 | Emoção | Movimento | Partículas |
 |---|---|---|
@@ -61,6 +61,15 @@ São 18 expressões. Cada uma tem um movimento ao aparecer e, em várias, partí
 | sonolenta | afunda | "z" subindo |
 | piscadinha | inclina | estrelas |
 | entediada | afunda | suspiros |
+| arrependida | encolhe | gotas de suor |
+| determinada | estufa | chamas de garra |
+| curiosa | inclina | brilho nos olhos |
+| preocupada | encolhe | gotas de suor |
+| aliviada | afunda | suspiro ("ufa") |
+| gargalhada | pulinho | "HA" pulando |
+| emocionada | concorda | lágrimas de alegria |
+| desconfiada | inclina para o outro lado | — |
+| exausta | afunda | a alminha saindo (também no aviso de limite de uso) |
 
 Além das emoções da IA, a Sava reage a você:
 
@@ -154,7 +163,7 @@ Um pack é uma pasta em `assets/sprites/<id>/` com a imagem e um `pack.json`:
   - `"fill": "inpaint"`: tapa o buraco com os pixels vizinhos (bom para pixel art limpa); `"fill": "blend"` faz uma média suave do entorno (bom para artes com antisserrilhado); sem `fill`, copia da referência.
   - `anim`: `pulse`, `beat`, `twinkle`, `bounce`, `float`, `rise`, `wobble`, `spin`, `shake`, `dots` ou `drip`.
 - `blink`: `from` (quadro de olhos fechados), `rects` (um retângulo por olho) e `skip` (quadros que não piscam).
-- `talk`: `from` (um ou mais quadros de boca aberta, sorteados), `rect` (área da boca), `closedFrom` (boca fechada), `closedFor` (quadros que fecham a boca com ela ao falar), `skip` (quadros em que a boca não mexe) e `offsets` opcionais por quadro `[dx, dy]`.
+- `talk`: `from` (um ou mais quadros de boca aberta, sorteados), `rect` (área da boca), `closedFrom` (boca fechada), `closedFor` (quadros que fecham a boca com ela ao falar), `skip` (quadros em que a boca não mexe), `offsets` opcionais por quadro `[dx, dy]`, e `grin`/`grinFor` (a boca de sorriso aberto só nas expressões alegres; as outras falam com a boquinha pequena).
 - `recolor` (opcional): troca cores sem editar a imagem. Os pixels com matiz em `hue` são girados em `shift` graus, e `protect` preserva pixels saturados dentro de retângulos (por exemplo, a íris).
 
 Por enquanto o pack é escolhido pela configuração `pack` (padrão `default`). O seletor no popup fica para uma próxima fase.
@@ -205,7 +214,7 @@ dist/          ZIPs gerados para enviar à loja
 A arte da Sava foi criada pelo autor do projeto com uma ferramenta de IA, em duas grades 3×3:
 
 - `sheet.png` (840×840): as 9 primeiras expressões, em quadros de 256×256 (pixel art 64×64 ampliada 4×) com bordas de 18 px.
-- `sheet2.webp` (1312×1199): as 9 expressões novas, em células de cerca de 400×368. Cada uma é reenquadrada com `fit` para o rosto ficar na mesma posição e escala das primeiras. O piscar e a fala usam remendos da primeira grade, então ficam desligados nessas 9 (`blink.skip` e `talk.skip`).
+- `sheet2.png` e `sheet3.png` (840×840, mesmo layout da primeira): `sheet2` refaz as 9 expressões da segunda leva no enquadramento certo (antes eram reenquadradas com `fit` e não piscavam nem falavam), e `sheet3` traz 9 novas (arrependida, determinada, curiosa, preocupada, aliviada, gargalhada, emocionada, desconfiada, exausta). Símbolos como "!", "?", corações e "z" não ficam na arte: são partículas em código. As folhas são geradas em grade 3×3 com a primeira folha como modelo e passadas por `dev/expressoes/align.html?src=<grade>&name=<sheetN.png>`, que acha a escala e a posição em que o cabelo e os ombros coincidem com o neutro e converte cada quadro em pixel art 64×64 de verdade.
 
 A arte de referência usada no protótipo não é deste projeto: fica só na cópia local, em `dev/legacy/`, fora do pacote da extensão e fora do repositório (`.gitignore`).
 

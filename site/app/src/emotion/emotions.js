@@ -5,11 +5,12 @@
   const EMOTIONS = [
     'neutro', 'vergonha', 'raiva', 'feliz', 'contente', 'empolgada', 'provocar', 'reticente', 'triste',
     'surpresa', 'pensativa', 'confusa', 'orgulhosa', 'apaixonada', 'assustada', 'sonolenta', 'piscadinha', 'entediada',
+    'arrependida', 'determinada', 'curiosa', 'preocupada', 'aliviada', 'gargalhada', 'emocionada', 'desconfiada', 'exausta',
   ];
 
   const ALIASES = {
     neutro: ['neutra', 'neutral', 'normal', 'calm'],
-    vergonha: ['envergonhada', 'envergonhado', 'timida', 'tímida', 'embarrassed', 'shy', 'blush', 'flustered', 'sorry'],
+    vergonha: ['envergonhada', 'envergonhado', 'timida', 'tímida', 'embarrassed', 'shy', 'blush', 'flustered'],
     raiva: ['brava', 'bravo', 'irritada', 'irritado', 'angry', 'mad', 'annoyed', 'furious'],
     feliz: ['alegre', 'happy', 'joy', 'laugh', 'rindo', 'risada'],
     contente: ['sorriso', 'smile', 'content', 'pleased', 'calma', 'gentil', 'friendly'],
@@ -18,14 +19,23 @@
     reticente: ['sem-palavras', 'sem_palavras', 'speechless', 'silence', 'unsure', 'awkward', 'ellipsis'],
     triste: ['sad', 'chateada', 'chateado', 'upset', 'cry', 'chorando', 'sorrowful'],
     surpresa: ['surpreso', 'surprised', 'surprise', 'chocada', 'chocado', 'espantada', 'espantado', 'shocked', 'omg'],
-    pensativa: ['pensativo', 'pensando', 'thinking', 'thoughtful', 'pondering', 'curiosa', 'curioso', 'curious'],
+    pensativa: ['pensativo', 'pensando', 'thinking', 'thoughtful', 'pondering'],
     confusa: ['confuso', 'confused', 'perdida', 'perdido', 'puzzled', 'huh'],
     orgulhosa: ['orgulhoso', 'convencida', 'convencido', 'proud', 'confiante', 'confident', 'smug-proud'],
     apaixonada: ['apaixonado', 'encantada', 'encantado', 'love', 'in-love', 'amor', 'adoring', 'smitten'],
-    assustada: ['assustado', 'medo', 'scared', 'afraid', 'fear', 'panic', 'panico', 'pânico', 'nervosa', 'nervoso', 'worried', 'preocupada', 'preocupado'],
+    assustada: ['assustado', 'medo', 'scared', 'afraid', 'fear', 'panic', 'panico', 'pânico', 'nervosa', 'nervoso'],
     sonolenta: ['sonolento', 'sono', 'sleepy', 'tired', 'cansada', 'cansado', 'bocejo', 'yawn'],
     piscadinha: ['piscando', 'wink', 'winking', 'cumplice', 'cúmplice'],
-    entediada: ['entediado', 'tedio', 'tédio', 'bored', 'exausta', 'exausto', 'exhausted', 'tonta', 'tonto', 'dizzy', 'overwhelmed', 'meh'],
+    entediada: ['entediado', 'tedio', 'tédio', 'bored', 'tonta', 'tonto', 'dizzy', 'meh'],
+    arrependida: ['arrependido', 'desculpa', 'sorry', 'apologetic', 'apology', 'regret', 'remorse'],
+    determinada: ['determinado', 'focada', 'focado', 'decidida', 'decidido', 'motivada', 'motivado', 'determined', 'focused', 'motivated', 'ready'],
+    curiosa: ['curioso', 'intrigada', 'intrigado', 'interessada', 'interessado', 'curious', 'intrigued', 'interested'],
+    preocupada: ['preocupado', 'ansiosa', 'ansioso', 'apreensiva', 'apreensivo', 'worried', 'concerned', 'anxious'],
+    aliviada: ['aliviado', 'alivio', 'alívio', 'ufa', 'relieved', 'relief', 'phew'],
+    gargalhada: ['gargalhando', 'laughing', 'lol', 'lmao', 'rofl'],
+    emocionada: ['emocionado', 'comovida', 'comovido', 'moved', 'touched', 'tearful', 'teary'],
+    desconfiada: ['desconfiado', 'cetica', 'cética', 'cetico', 'cético', 'skeptical', 'sceptical', 'suspicious', 'doubtful'],
+    exausta: ['exausto', 'esgotada', 'esgotado', 'exhausted', 'drained', 'worn-out', 'overwhelmed'],
   };
 
   const aliasIndex = new Map();

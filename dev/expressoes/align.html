@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Expressões — alinhar folha</title>
+<style>
+  body { margin: 0; padding: 16px; background: #1b1f24; color: #e8eef1; font: 14px system-ui, sans-serif; }
+  canvas { image-rendering: pixelated; }
+  #out { width: 630px; height: 630px; }
+  .row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  #cmp { display: grid; grid-template-columns: repeat(3, 200px); gap: 6px; }
+  #cmp canvas { width: 200px; height: 200px; }
+  button { font: inherit; padding: 6px 12px; cursor: pointer; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h2 style="margin:0 0 8px">Alinhar folha de expressões</h2>
+<p>Esquerda: folha pronta (mesmo layout do sheet.png). Direita: cada quadro piscando com o neutro, para conferir o encaixe.</p>
+<div class="row">
+  <canvas id="out" width="840" height="840"></canvas>
+  <div>
+    <div id="cmp"></div>
+    <p><button id="save">Salvar folha</button> <span id="saved"></span></p>
+    <pre id="log">alinhando…</pre>
+  </div>
+</div>
+<form id="f" method="post" action="http://localhost:8767/" target="sink" hidden><input name="name"><input name="data"></form>
+<iframe name="sink" hidden></iframe>
+<script>
+// Ferramenta de desenvolvimento. Recebe uma grade 3x3 gerada pelo ChatGPT e devolve uma folha no layout exato do
+// sheet.png (840x840, quadros de 256x256 em x/y = 18, 292, 566), com cada quadro:
+//   1) alinhado ao neutro: procura escala e posição que fazem a silhueta (cabelo, ombros) coincidir;
+//   2) convertido para pixel art 64x64 de verdade (a cor do miolo de cada bloco 4x4), ampliada 4x.
+// Assim piscar, boca falando e o boneco funcionam como nas 9 primeiras.
+// Uso: align.html?src=raw.png&name=sheet3.png[&ref=neutro]
+const q = new URLSearchParams(location.search);
+const SRC = q.get('src'), NAME = q.get('name') || 'sheet3.png';
+const load = (s) => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = s; });
+const POS = [18, 292, 566], F = 256, A = 64;
+
+(async () => {
+  const base = '../../assets/sprites/default/';
+  const [img, sheet, pack] = await Promise.all([load(SRC), load(base + 'sheet.png'), fetch(base + 'pack.json').then((r) => r.json())]);
+  const refF = pack.frames[q.get('ref') || 'neutro'];
+  // referência 64x64 (miolo de cada bloco)
+  const rc = document.createElement('canvas'); rc.width = F; rc.height = F;
+  const rx = rc.getContext('2d', { willReadFrequently: true }); rx.drawImage(sheet, refF.x, refF.y, F, F, 0, 0, F, F);
+  const RD = rx.getImageData(0, 0, F, F).data;
+  const ref = new Float32Array(A * A * 3);
+  for (let Y = 0; Y < A; Y++) for (let X = 0; X < A; X++) { const i = ((Y * 4 + 2) * F + X * 4 + 2) * 4, j = (Y * A + X) * 3; ref[j] = RD[i]; ref[j + 1] = RD[i + 1]; ref[j + 2] = RD[i + 2]; }
+  // peso: o rosto muda de expressão, então vale mais o que está fora dele (cabelo, ombros, fundo)
+  const wt = new Float32Array(A * A);
+  for (let Y = 0; Y < A; Y++) for (let X = 0; X < A; X++) { const fx = (X - 32) / 17, fy = (Y - 40) / 16; wt[Y * A + X] = fx * fx + fy * fy < 1 ? 0.25 : 1; }
+
+  const W = img.width, H = img.height;
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  const sx = src.getContext('2d', { willReadFrequently: true }); sx.drawImage(img, 0, 0);
+  const D = sx.getImageData(0, 0, W, H).data;
+  const px = (x, y) => { x = Math.max(0, Math.min(W - 1, Math.round(x))); y = Math.max(0, Math.min(H - 1, Math.round(y))); const i = (y * W + x) * 4; return [D[i], D[i + 1], D[i + 2]]; };
+
+  // grade: linhas escuras quase inteiras (como em momentos/process.html)
+  const dark = (c) => c[0] + c[1] + c[2] < 200;
+  const lines = (len, n, get) => {
+    const hits = [];
+    for (let i = 0; i < len; i++) { let c = 0; for (let j = 0; j < n; j += 2) if (dark(get(i, j))) c++; if (c > (n / 2) * 0.85) hits.push(i); }
+    const g = []; for (const h of hits) { const l = g[g.length - 1]; if (l && h - l[1] <= 3) l[1] = h; else g.push([h, h]); }
+    return g;
+  };
+  const third = (len, all) => {
+    const inner = all.filter((g) => g[0] > len * 0.2 && g[1] < len * 0.8);
+    const pick = (t) => inner.reduce((b, g) => (Math.abs((g[0] + g[1]) / 2 - t) < Math.abs((b[0] + b[1]) / 2 - t) ? g : b), [t, t]);
+    const a = pick(len / 3), b = pick((2 * len) / 3);
+    const s = (all.filter((g) => g[1] < len * 0.06).pop() || [-1, -1])[1] + 1;
+    const e = (all.find((g) => g[0] > len * 0.94) || [len])[0];
+    return [[s, a[0]], [a[1] + 1, b[0]], [b[1] + 1, e]];
+  };
+  const cols = third(W, lines(W, H, (x, y) => px(x, y))), rows = third(H, lines(H, W, (y, x) => px(x, y)));
+
+  // amostra um quadro 64x64 da célula com transformação (escala s, origem ox, oy na imagem)
+  const sample = (ox, oy, s, step = 1) => {
+    const out = new Float32Array(A * A * 3);
+    for (let Y = 0; Y < A; Y += step) for (let X = 0; X < A; X += step) { const c = px(ox + (X * 4 + 2) * s, oy + (Y * 4 + 2) * s), j = (Y * A + X) * 3; out[j] = c[0]; out[j + 1] = c[1]; out[j + 2] = c[2]; }
+    return out;
+  };
+  const score = (smp, step = 1) => { let e = 0; for (let Y = 0; Y < A; Y += step) for (let X = 0; X < A; X += step) { const k = Y * A + X, j = k * 3; e += wt[k] * (Math.abs(smp[j] - ref[j]) + Math.abs(smp[j + 1] - ref[j + 1]) + Math.abs(smp[j + 2] - ref[j + 2])); } return e; };
+
+  const out = document.getElementById('out'), og = out.getContext('2d');
+  og.imageSmoothingEnabled = false;
+  og.drawImage(sheet, 0, 0); // bordas e fundo iguais aos do sheet.png
+  const log = [], frames = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const [x0, x1] = cols[c], [y0, y1] = rows[r];
+    const cw = x1 - x0, ch = y1 - y0, s0 = Math.min(cw, ch) / F;
+    let best = { e: Infinity };
+    // busca grossa, depois fina
+    for (let s = s0 * 0.85; s <= s0 * 1.15; s += s0 * 0.02)
+      for (let dy = -0.12; dy <= 0.12; dy += 0.02) for (let dx = -0.12; dx <= 0.12; dx += 0.02) {
+        const ox = x0 + (cw - F * s) / 2 + dx * cw, oy = y0 + (ch - F * s) / 2 + dy * ch;
+        const e = score(sample(ox, oy, s, 2), 2);
+        if (e < best.e) best = { e, ox, oy, s };
+      }
+    const b0 = best;
+    for (let s = b0.s * 0.97; s <= b0.s * 1.03; s += b0.s * 0.005)
+      for (let oy = b0.oy - 6; oy <= b0.oy + 6; oy += 1) for (let ox = b0.ox - 6; ox <= b0.ox + 6; ox += 1) {
+        const e = score(sample(ox, oy, s, 2), 2);
+        if (e < best.e) best = { e, ox, oy, s };
+      }
+    const smp = sample(best.ox, best.oy, best.s);
+    const fc = document.createElement('canvas'); fc.width = A; fc.height = A;
+    const fg = fc.getContext('2d'), id = fg.createImageData(A, A);
+    for (let k = 0; k < A * A; k++) id.data.set([smp[k * 3], smp[k * 3 + 1], smp[k * 3 + 2], 255], k * 4);
+    fg.putImageData(id, 0, 0);
+    og.drawImage(fc, 0, 0, A, A, POS[c], POS[r], F, F);
+    frames.push(fc);
+    log.push(`quadro ${r * 3 + c + 1}: escala ${(best.s * 4).toFixed(2)} px/pixel · erro médio ${(score(smp) / (A * A * 3)).toFixed(1)}`);
+  }
+  document.getElementById('log').textContent = `grade: colunas ${JSON.stringify(cols)} linhas ${JSON.stringify(rows)}\n` + log.join('\n');
+
+  // conferência: cada quadro alterna com o neutro
+  const refSmall = document.createElement('canvas'); refSmall.width = F; refSmall.height = F;
+  refSmall.getContext('2d').drawImage(sheet, refF.x, refF.y, F, F, 0, 0, F, F);
+  const cmp = frames.map((f) => { const c = document.createElement('canvas'); c.width = F; c.height = F; document.getElementById('cmp').append(c); return c; });
+  let t = 0;
+  setInterval(() => { t ^= 1; cmp.forEach((c, i) => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(t ? refSmall : frames[i], 0, 0, t ? F : A, t ? F : A, 0, 0, F, F); }); }, 600);
+
+  document.getElementById('save').onclick = () => {
+    const f = document.getElementById('f');
+    f.name.value = NAME;
+    f.data.value = out.toDataURL('image/png').split(',')[1];
+    f.submit();
+    document.getElementById('saved').textContent = 'enviado';
+  };
+  window.FRAMES = frames;
+})();
+</script>
+</body>
+</html>

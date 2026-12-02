@@ -345,6 +345,9 @@
         closedFor: meta.talk.closedFor || [],
         skip: meta.talk.skip || [], // quadros em que a boca não mexe (mão no rosto, outro estilo...)
         offsets: meta.talk.offsets || {},
+        // boca de sorriso aberto (`grin`) só nas expressões alegres (`grinFor`); as outras falam com as demais bocas
+        grin: meta.talk.grin || null,
+        grinFor: meta.talk.grinFor || null,
       };
     }
 

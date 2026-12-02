@@ -13,36 +13,42 @@
       empolgada: 'Empolgada', provocar: 'Provocadora', reticente: 'Sem palavras', triste: 'Triste',
       surpresa: 'Surpresa', pensativa: 'Pensativa', confusa: 'Confusa', orgulhosa: 'Orgulhosa',
       apaixonada: 'Apaixonada', assustada: 'Assustada', sonolenta: 'Sonolenta', piscadinha: 'Piscadinha', entediada: 'Entediada',
+      arrependida: 'Arrependida', determinada: 'Determinada', curiosa: 'Curiosa', preocupada: 'Preocupada', aliviada: 'Aliviada', gargalhada: 'Gargalhada', emocionada: 'Emocionada', desconfiada: 'Desconfiada', exausta: 'Exausta',
     },
     en: {
       neutro: 'Neutral', vergonha: 'Embarrassed', raiva: 'Angry', feliz: 'Happy', contente: 'Gentle smile',
       empolgada: 'Excited', provocar: 'Teasing', reticente: 'Speechless', triste: 'Sad',
       surpresa: 'Surprised', pensativa: 'Thoughtful', confusa: 'Confused', orgulhosa: 'Proud',
       apaixonada: 'In love', assustada: 'Scared', sonolenta: 'Sleepy', piscadinha: 'Wink', entediada: 'Bored',
+      arrependida: 'Sorry', determinada: 'Determined', curiosa: 'Curious', preocupada: 'Worried', aliviada: 'Relieved', gargalhada: 'Laughing', emocionada: 'Moved', desconfiada: 'Skeptical', exausta: 'Exhausted',
     },
     es: {
       neutro: 'Neutral', vergonha: 'Avergonzada', raiva: 'Enojada', feliz: 'Feliz', contente: 'Sonrisa suave',
       empolgada: 'Emocionada', provocar: 'Provocadora', reticente: 'Sin palabras', triste: 'Triste',
       surpresa: 'Sorprendida', pensativa: 'Pensativa', confusa: 'Confundida', orgulhosa: 'Orgullosa',
       apaixonada: 'Enamorada', assustada: 'Asustada', sonolenta: 'Somnolienta', piscadinha: 'Guiño', entediada: 'Aburrida',
+      arrependida: 'Arrepentida', determinada: 'Decidida', curiosa: 'Curiosa', preocupada: 'Preocupada', aliviada: 'Aliviada', gargalhada: 'Carcajada', emocionada: 'Conmovida', desconfiada: 'Desconfiada', exausta: 'Agotada',
     },
     fr: {
       neutro: 'Neutre', vergonha: 'Gênée', raiva: 'En colère', feliz: 'Heureuse', contente: 'Petit sourire',
       empolgada: 'Enthousiaste', provocar: 'Taquine', reticente: 'Sans voix', triste: 'Triste',
       surpresa: 'Surprise', pensativa: 'Pensive', confusa: 'Perplexe', orgulhosa: 'Fière',
       apaixonada: 'Amoureuse', assustada: 'Effrayée', sonolenta: 'Endormie', piscadinha: "Clin d'œil", entediada: 'Blasée',
+      arrependida: 'Désolée', determinada: 'Déterminée', curiosa: 'Curieuse', preocupada: 'Inquiète', aliviada: 'Soulagée', gargalhada: 'Fou rire', emocionada: 'Émue', desconfiada: 'Sceptique', exausta: 'Épuisée',
     },
     de: {
       neutro: 'Neutral', vergonha: 'Verlegen', raiva: 'Wütend', feliz: 'Glücklich', contente: 'Lächelnd',
       empolgada: 'Begeistert', provocar: 'Neckisch', reticente: 'Sprachlos', triste: 'Traurig',
       surpresa: 'Überrascht', pensativa: 'Nachdenklich', confusa: 'Verwirrt', orgulhosa: 'Stolz',
       apaixonada: 'Verliebt', assustada: 'Erschrocken', sonolenta: 'Schläfrig', piscadinha: 'Zwinkernd', entediada: 'Gelangweilt',
+      arrependida: 'Reumütig', determinada: 'Entschlossen', curiosa: 'Neugierig', preocupada: 'Besorgt', aliviada: 'Erleichtert', gargalhada: 'Lachanfall', emocionada: 'Gerührt', desconfiada: 'Skeptisch', exausta: 'Erschöpft',
     },
     ja: {
       neutro: 'ふつう', vergonha: '照れ', raiva: '怒り', feliz: 'うれしい', contente: 'ほほえみ',
       empolgada: 'わくわく', provocar: 'からかい', reticente: '言葉なし', triste: 'かなしい',
       surpresa: 'びっくり', pensativa: '考え中', confusa: 'こまった', orgulhosa: 'ドヤ顔',
       apaixonada: '恋してる', assustada: 'こわい', sonolenta: 'ねむい', piscadinha: 'ウインク', entediada: '退屈',
+      arrependida: 'ごめんね', determinada: 'やる気', curiosa: '興味津々', preocupada: '心配', aliviada: 'ほっ', gargalhada: '大笑い', emocionada: '感動', desconfiada: '疑い', exausta: 'へとへと',
     },
   };
 

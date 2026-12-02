@@ -17,7 +17,7 @@ O **nome** e o **resumo** de cada idioma vêm sozinhos do pacote (`_locales/*/me
 ## English (default)
 
 **Name:** Sava — pixel art companion for AI chats
-**Summary:** Sava, a pixel art character who reacts to Claude and Gemini replies with 18 expressions. Free and private.
+**Summary:** Sava, a pixel art character who reacts to Claude and Gemini replies with 27 expressions. Free and private.
 
 ```
 Sava is a pixel art character who sits in the corner of your screen while you chat with Claude or Gemini — and reacts to every AI reply.
@@ -25,7 +25,7 @@ Sava is a pixel art character who sits in the corner of your screen while you ch
 She laughs at jokes, blushes at compliments, panics when you say you dropped the database without a backup, and melts when a kitten shows up.
 
 WHAT SHE DOES
-• 18 expressions: happy, embarrassed, angry, sad, excited, surprised, confused, thoughtful, in love, scared, sleepy, wink and more.
+• 27 expressions: happy, embarrassed, angry, sad, excited, surprised, confused, thoughtful, in love, scared, sleepy, wink and more.
 • Motion and effects for each emotion: hearts, stars, music notes, puffs of angry smoke, rain, "zzz"…
 • Intensity from 1 to 3: a strong emotion gets more motion and more particles.
 • Talks (moves her mouth) while the AI writes.
@@ -51,7 +51,7 @@ Independent project, not affiliated with the companies behind these AI chats. Al
 ## Português (Brasil) e Português (Portugal)
 
 **Nome:** Sava — personagem para chats de IA
-**Resumo:** Sava, uma personagem em pixel art que reage às respostas do Claude e do Gemini com 18 expressões. Grátis e privada.
+**Resumo:** Sava, uma personagem em pixel art que reage às respostas do Claude e do Gemini com 27 expressões. Grátis e privada.
 
 ```
 A Sava é uma personagem em pixel art que fica no cantinho da tela enquanto você conversa com o Claude ou com o Gemini — e reage a cada resposta da IA.
@@ -59,7 +59,7 @@ A Sava é uma personagem em pixel art que fica no cantinho da tela enquanto voc�
 Ela ri das piadas, fica sem graça com elogios, se assusta quando você conta que apagou o banco sem backup e faz carinha de apaixonada quando aparece um gatinho.
 
 O QUE ELA FAZ
-• 18 expressões: feliz, envergonhada, brava, triste, empolgada, surpresa, confusa, pensativa, apaixonada, assustada, sonolenta, piscadinha e mais.
+• 27 expressões: feliz, envergonhada, brava, triste, empolgada, surpresa, confusa, pensativa, apaixonada, assustada, sonolenta, piscadinha e mais.
 • Movimentos e efeitos para cada emoção: corações, estrelas, notas musicais, fumacinha de raiva, chuva, "zzz"…
 • Intensidade de 1 a 3: uma emoção forte tem mais movimento e mais partículas.
 • Fala (mexe a boca) enquanto a IA escreve.
@@ -85,7 +85,7 @@ Projeto independente, sem ligação com as empresas desses chats de IA. Os nomes
 ## Español
 
 **Nombre:** Sava — compañera pixel art para chats de IA
-**Resumen:** Sava, un personaje pixel art que reacciona a las respuestas de Claude y Gemini con 18 expresiones. Gratis y privada.
+**Resumen:** Sava, un personaje pixel art que reacciona a las respuestas de Claude y Gemini con 27 expresiones. Gratis y privada.
 
 ```
 Sava es un personaje pixel art que se queda en una esquina de la pantalla mientras conversas con Claude o Gemini, y reacciona a cada respuesta de la IA.
@@ -93,7 +93,7 @@ Sava es un personaje pixel art que se queda en una esquina de la pantalla mientr
 Se ríe con los chistes, se sonroja con los halagos, se asusta cuando cuentas que borraste la base de datos sin respaldo y se derrite cuando aparece un gatito.
 
 QUÉ HACE
-• 18 expresiones: feliz, avergonzada, enojada, triste, emocionada, sorprendida, confundida, pensativa, enamorada, asustada, somnolienta, guiño y más.
+• 27 expresiones: feliz, avergonzada, enojada, triste, emocionada, sorprendida, confundida, pensativa, enamorada, asustada, somnolienta, guiño y más.
 • Movimientos y efectos para cada emoción: corazones, estrellas, notas musicales, humito de enojo, lluvia, "zzz"…
 • Intensidad de 1 a 3: una emoción fuerte tiene más movimiento y más partículas.
 • Habla (mueve la boca) mientras la IA escribe.
@@ -119,7 +119,7 @@ Proyecto independiente, sin relación con las empresas de estos chats de IA. Los
 ## Français
 
 **Nom :** Sava — compagne en pixel art pour les chats IA
-**Résumé :** Sava, un personnage en pixel art qui réagit aux réponses de Claude et Gemini avec 18 expressions. Gratuit et privé.
+**Résumé :** Sava, un personnage en pixel art qui réagit aux réponses de Claude et Gemini avec 27 expressions. Gratuit et privé.
 
 ```
 Sava est un personnage en pixel art qui se tient dans un coin de l'écran pendant que tu discutes avec Claude ou Gemini, et qui réagit à chaque réponse de l'IA.
@@ -127,7 +127,7 @@ Sava est un personnage en pixel art qui se tient dans un coin de l'écran pendan
 Elle rit aux blagues, rougit aux compliments, panique quand tu avoues avoir supprimé la base de données sans sauvegarde et fond devant un chaton.
 
 CE QU'ELLE FAIT
-• 18 expressions : heureuse, gênée, en colère, triste, enthousiaste, surprise, perplexe, pensive, amoureuse, effrayée, endormie, clin d'œil et plus encore.
+• 27 expressions : heureuse, gênée, en colère, triste, enthousiaste, surprise, perplexe, pensive, amoureuse, effrayée, endormie, clin d'œil et plus encore.
 • Des mouvements et des effets pour chaque émotion : cœurs, étoiles, notes de musique, petite fumée de colère, pluie, « zzz »…
 • Intensité de 1 à 3 : une émotion forte a plus de mouvement et plus de particules.
 • Elle parle (bouge la bouche) pendant que l'IA écrit.
@@ -161,7 +161,7 @@ Sava ist eine Pixel-Art-Figur, die in einer Ecke deines Bildschirms sitzt, währ
 Sie lacht über Witze, wird bei Komplimenten rot, gerät in Panik, wenn du erzählst, dass du die Datenbank ohne Backup gelöscht hast, und schmilzt dahin, wenn ein Kätzchen auftaucht.
 
 WAS SIE KANN
-• 18 Ausdrücke: glücklich, verlegen, wütend, traurig, begeistert, überrascht, verwirrt, nachdenklich, verliebt, erschrocken, schläfrig, zwinkernd und mehr.
+• 27 Ausdrücke: glücklich, verlegen, wütend, traurig, begeistert, überrascht, verwirrt, nachdenklich, verliebt, erschrocken, schläfrig, zwinkernd und mehr.
 • Bewegungen und Effekte für jede Emotion: Herzen, Sterne, Musiknoten, kleine Wutwölkchen, Regen, „zzz“…
 • Intensität von 1 bis 3: Eine starke Emotion hat mehr Bewegung und mehr Partikel.
 • Spricht (bewegt den Mund), während die KI schreibt.
@@ -187,7 +187,7 @@ Unabhängiges Projekt ohne Verbindung zu den Unternehmen hinter diesen KI-Chats.
 ## 日本語
 
 **名前：** Sava — AIチャットのドット絵キャラクター
-**概要：** ClaudeとGeminiの返答に18種類の表情で反応するドット絵キャラクター「Sava」。無料でプライバシーも安心。
+**概要：** ClaudeとGeminiの返答に27種類の表情で反応するドット絵キャラクター「Sava」。無料でプライバシーも安心。
 
 ```
 Savaは、ClaudeやGeminiとチャットしている間、画面のすみっこにいて、AIの返答ひとつひとつに反応するドット絵キャラクターです。
@@ -195,7 +195,7 @@ Savaは、ClaudeやGeminiとチャットしている間、画面のすみっこ�
 冗談には笑い、ほめられると照れて、バックアップなしでデータベースを消したと聞けば大あわて。子猫が出てくればメロメロです。
 
 できること
-・18種類の表情：うれしい、照れ、怒り、かなしい、わくわく、びっくり、こまった、考え中、恋してる、こわい、ねむい、ウインクなど。
+・27種類の表情：うれしい、照れ、怒り、かなしい、わくわく、びっくり、こまった、考え中、恋してる、こわい、ねむい、ウインクなど。
 ・感情ごとの動きとエフェクト：ハート、星、音符、怒りのけむり、雨、「zzz」…
 ・強さは1〜3：強い感情ほど、動きもパーティクルも大きくなります。
 ・AIが書いている間は話します（口が動きます）。

@@ -126,6 +126,9 @@
     excl: { rows: ['XX', 'XX', 'XX', 'XX', '..', 'XX'], X: '#ffd34d' },
     qmark: { rows: ['.XXX.', 'X...X', '....X', '..XX.', '..X..', '.....', '..X..'], X: '#ffffff' },
     z: { rows: ['XXXX', '..X.', '.X..', 'XXXX'], X: '#86a8ff' },
+    flame: { rows: ['..X..', '.XX..', '.XXX.', 'XXwXX', 'XwwwX', '.XXX.'], X: '#ff8a3d', w: '#ffe07a' },
+    ha: { rows: ['X.X..X.', 'X.X.X.X', 'XXX.XXX', 'X.X.X.X', 'X.X.X.X'], X: '#ffffff' },
+    soul: { rows: ['.XXX.', 'XXXXX', 'XoXoX', 'XXXXX', 'XXXXX', 'X.X.X'], X: '#eef3ff', o: '#4a5878' },
   };
   const OUTLINE = '#1b1424';
   const PX = 4; // um "pixel" do sprite = 4 px do quadro (mesma escala da arte)
@@ -167,6 +170,16 @@
     question: { burst: 1, rate: 0.5, make: () => ({ s: 'qmark', x: rnd(170, 236), y: rnd(30, 70), vx: rnd(-6, 6), vy: rnd(-30, -18), life: rnd(1.2, 1.6), sway: 6, sc: [0.6, 0.8], fade: 0.4, rot: rnd(-0.25, 0.25) }) },
     zzz: { burst: 1, rate: 0.6, make: () => ({ s: 'z', x: rnd(60, 90), y: rnd(60, 80), vx: rnd(14, 22), vy: rnd(-28, -20), life: rnd(1.8, 2.4), sway: 5, sc: [0.45, 1], fade: 0.4 }) },
     sigh: { burst: 1, rate: 0.35, make: () => ({ s: 'breath', x: rnd(150, 170), y: rnd(200, 210), vx: rnd(18, 28), vy: rnd(-10, -4), life: 1.2, sc: [0.6, 1.2], fade: 0.6, alpha: 0.8 }) },
+    // chamas de garra subindo dos lados
+    flame: { burst: 2, rate: 0.9, make: () => { const left = Math.random() < 0.5; return { s: 'flame', x: left ? rnd(10, 44) : rnd(212, 246), y: rnd(150, 210), vx: 0, vy: rnd(-45, -30), life: rnd(0.8, 1.1), sway: 4, sc: [0.9, 0.5], fade: 0.4 }; } },
+    // brilhinho nos olhos de curiosidade
+    look: { burst: 2, rate: 0.5, make: () => { const left = Math.random() < 0.5; return { s: 'sparkle', x: left ? rnd(70, 92) : rnd(166, 190), y: rnd(118, 134), vx: 0, vy: 0, life: 0.5, pop: true, sc: [0.35, 0.55] }; } },
+    // "HA" pulando dos lados
+    laugh: { burst: 2, rate: 1.1, make: () => { const left = Math.random() < 0.5; return { s: 'ha', x: left ? rnd(14, 50) : rnd(206, 242), y: rnd(70, 140), vx: left ? -10 : 10, vy: rnd(-50, -30), life: rnd(0.7, 1), pop: true, sc: [0.55, 0.8], rot: left ? -0.25 : 0.25 }; } },
+    // lágrimas de alegria escorrendo dos olhos
+    tears: { burst: 2, rate: 1.4, make: () => { const left = Math.random() < 0.5; return { s: 'drop', x: left ? rnd(74, 86) : rnd(170, 182), y: 158, vx: left ? -12 : 12, vy: rnd(10, 30), ay: 220, life: 0.7, sc: [0.45, 0.45], fade: 0.3 }; } },
+    // a alminha saindo de cansaço
+    soul: { burst: 1, rate: 0.3, make: () => ({ s: 'soul', x: rnd(124, 140), y: 196, vx: rnd(-4, 4), vy: rnd(-26, -18), life: 2.6, sway: 7, sc: [0.5, 0.75], fade: 0.4, alpha: 0.85 }) },
   };
 
   class Avatar {
@@ -564,7 +577,9 @@
         const off = talk.offsets[id] || [0, 0];
         let p = null;
         if (this.mouthOpen) {
-          const opts = talk.open.filter((o) => o.from !== id);
+          const grinOk = !talk.grin || !talk.grinFor || talk.grinFor.includes(id);
+          let opts = talk.open.filter((o) => o.from !== id && (grinOk || o.from !== talk.grin));
+          if (!opts.length) opts = talk.open.filter((o) => o.from !== id);
           p = opts.length ? opts[this.mouthVariant % opts.length] : null;
         } else if (talk.closedFor.includes(id) || talk.from.includes(id)) {
           // quadros que já estão de boca aberta (ou entreaberta) fecham a boca entre as sílabas

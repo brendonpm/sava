@@ -25,8 +25,17 @@
       sonolenta: 'sonolenta',
       piscadinha: 'piscadinha',
       entediada: 'entediada',
+      arrependida: 'arrependida',
+      determinada: 'determinada',
+      curiosa: 'curiosa',
+      preocupada: 'preocupada',
+      aliviada: 'aliviada',
+      gargalhada: 'gargalhada',
+      emocionada: 'emocionada',
+      desconfiada: 'desconfiada',
+      exausta: 'exausta',
     },
-    mapVersion: 2, // sobe quando o pack ganha expressões novas (ver merge)
+    mapVersion: 3, // sobe quando o pack ganha expressões novas (ver merge)
     pack: 'default',
     size: 140, // px na tela
     useKeywords: true, // fallback por palavras-chave quando não há [emo:...]
@@ -48,6 +57,7 @@
   // apontando para a expressão padrão (sobrescreve, inclusive, nomes criados antes com o mesmo nome).
   const MAP_ADDITIONS = {
     2: ['surpresa', 'pensativa', 'confusa', 'orgulhosa', 'apaixonada', 'assustada', 'sonolenta', 'piscadinha', 'entediada'],
+    3: ['arrependida', 'determinada', 'curiosa', 'preocupada', 'aliviada', 'gargalhada', 'emocionada', 'desconfiada', 'exausta'],
   };
 
   function merge(base, saved) {

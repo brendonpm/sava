@@ -168,7 +168,8 @@
     stopThinking();
     avatar.setTalking(false);
     avatar.wake(true);
-    avatar.setEmotion(avatar.frameFor('entediada') ? 'entediada' : 'triste', { intensity: 3, returnAfter: 20000 });
+    const tired = ['exausta', 'entediada'].find((e) => avatar.frameFor(e)) || 'triste';
+    avatar.setEmotion(tired, { intensity: 3, returnAfter: 20000 });
     avatar.toast(CA.i18n.t('toastLimit', null, 'Phew… the AI hit its usage limit. Time for a little break? 😵‍💫'), 6000);
     mirror('entediada', 'answered', 3);
   }
