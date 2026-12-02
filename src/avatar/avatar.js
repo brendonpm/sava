@@ -73,10 +73,12 @@
       display: block; border-radius: 14px;
       box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 2px rgba(255,255,255,.18);
       background: #3b98a2;
-      transition: opacity .18s ease;
+      transform-origin: 50% 100%;
+      transition: opacity .35s ease, transform .35s cubic-bezier(.4,0,.2,1), filter .35s ease;
     }
     canvas.pixelated { image-rendering: pixelated; }
-    canvas.fading { opacity: 0; }
+    /* troca rosto <-> corpo inteiro: a janela encolhe e some, e a nova cresce e aparece */
+    canvas.fading { opacity: 0; transform: scale(.72); filter: blur(3px); }
     .label {
       padding: 2px 8px; border-radius: 999px;
       background: rgba(20,16,32,.82); color: #f2ecff; letter-spacing: .02em;
@@ -456,7 +458,7 @@
         this._restorePos(this._pos); // cresce para cima, sem sair do canto
       });
       const total = ((m.frames.length * m.loops) / m.fps) * 1000;
-      this.timers.momentEnd = setTimeout(() => this.stopMoment(), total + 200);
+      this.timers.momentEnd = setTimeout(() => this.stopMoment(), total + 360);
       return true;
     }
 
@@ -491,7 +493,7 @@
       this.timers.fade = setTimeout(() => {
         swap();
         this.canvas.classList.remove('fading');
-      }, 180);
+      }, 360);
     }
 
     show() { this.wrap.classList.remove('hidden'); }
