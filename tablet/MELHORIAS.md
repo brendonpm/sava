@@ -4,7 +4,6 @@ Ideias anotadas para fazer depois. Só implementar quando for pedido.
 
 | # | Melhoria | Viabilidade | Observações |
 |---|---|---|---|
-| 3 | Momentos de corpo inteiro no tablet (dança, café, videogame, livro, espreguiçar, acenar), como na extensão 0.9.0 | Média | As folhas já estão em `assets/sprites/default` (`dance.png`, `coffee.png`... quadros 256x384, 9 por folha, fps e voltas no `pack.json` → `moments`). O exportador converteria as folhas para PNG do tablet. No app: o cartão da Sava fica mais alto (proporção 2:3) durante o momento, com a mesma transição de encolher e aparecer. Gatilhos possíveis: sorteio quando ela fica parada (como na extensão), espreguiçar ao acordar do sono e acenar quando o PC volta a mandar dados. Atenção à memória do tablet: carregar só a folha do momento que vai tocar. |
 | 4 | Piscar os olhos de vez em quando, como na extensão | Fácil | O `pack.json` já tem os recortes (`blink`). Mesmo esquema da boca falando. |
 
 ## Feitas
@@ -13,3 +12,4 @@ Ideias anotadas para fazer depois. Só implementar quando for pedido.
 |---|---|---|
 | 1 | Mostrar os aplicativos que estiverem usando mais de 1,5 GB de RAM | O agente soma a memória privada por programa a cada 15 s (a mesma conta do Gerenciador de Tarefas) e manda até 3. No painel, a linha da rede alterna a cada 5 s com "Apps  Opera 3,2 GB · Chrome 1,9 GB"; se não couber, tira o último programa. |
 | 2 | Brilho colorido nas bordas da tela durante as reações | Só nas reações temporárias (alertas, notificações, música, toque), com a cor da expressão, entrada suave, pulso leve e saída junto com o fim da reação. Claude Code, neutra e sonolenta não acendem. |
+| 3 | Momentos de corpo inteiro (dança, café, videogame, livro, espreguiçar, acenar) | As tiras do pack vão para o app (`moments.txt`). O rosto encolhe e some, o cartão fica em 2:3 e a animação toca; depois volta o rosto. Parada 45 s: sorteia dança, café, videogame ou livro (um por período parado, sem repetir). Acordando: espreguiça. PC volta depois de 3 min fora (ou o app abre): acena. Resposta bem feliz da extensão (intensidade 3): dança. Alerta, notificação, música, toque ou resposta chegando interrompem. Só a tira do momento atual fica na memória. `GET /moment?name=` toca um na hora. |

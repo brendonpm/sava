@@ -37,6 +37,12 @@ No tablet: tocar na Sava faz ela reagir; sem eventos por 1 min ela volta a neutr
 bordas da tela com a cor da expressão, que some junto com a reação. Estados vindos do Claude
 Code (`src` começando com `Claude Code`) e as expressões neutra e sonolenta não acendem.
 
+**Momentos de corpo inteiro** (as mesmas tiras da extensão, `moments` do `pack.json`): parada por
+45 s ela dança, toma café, joga ou lê (um por período parado); ao acordar se espreguiça; quando o PC
+volta depois de 3 min fora, acena; e depois de uma resposta bem feliz da extensão, dança. Alertas,
+notificações, música, toque ou uma resposta chegando trazem o rosto de volta na hora.
+`GET /moment?name=dance` (ou `coffee`, `game`, `read`, `stretch`, `wave`) toca um na hora.
+
 ## Montar e instalar
 
 Precisa de (em `%USERPROFILE%\SavaTablet\toolchain`): `jdk` (Temurin 17), `build-tools`

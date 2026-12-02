@@ -50,6 +50,26 @@ public class SavaView extends View {
 
     private final Map<String, Frame> frames = new HashMap<String, Frame>();
 
+    // ---- momentos de corpo inteiro (assets/frames/moments.txt + moment_<nome>.png) ----
+    // Como na extensão 0.9.0: parada ela dança, toma café, joga ou lê (um por período parado);
+    // espreguiça ao acordar, acena quando o PC volta e dança depois de uma resposta bem feliz.
+    private static class Moment {
+        String name, label;
+        int w, h, count, fps, loops;
+    }
+
+    private final Map<String, Moment> moments = new HashMap<String, Moment>();
+    private Moment moment;              // tocando (ou entrando/saindo)
+    private long momentStart, momentLeaveAt;
+    private Bitmap momentBmp;           // só a tira do último momento fica na memória
+    private String momentBmpName;
+    private String pendingMoment;       // agendado (ex.: dança 1,5 s depois da resposta)
+    private long pendingMomentAt;
+    private boolean idleMomentDone;
+    private String lastIdleMoment;
+    private static final long SWAP_MS = 360, MOMENT_IDLE_MS = 45000, AWAY_MS = 3 * 60 * 1000L;
+    private static final String[] IDLE_MOMENTS = {"dance", "coffee", "game", "read"};
+
     // ---- fala (assets/frames/talk.txt): recortes de boca colados no rosto enquanto ela responde ----
     private Rect talkRect;
     private final ArrayList<String> talkFrom = new ArrayList<String>();
@@ -193,6 +213,113 @@ public class SavaView extends View {
             // Sem quadros o app ainda mostra o painel; o build sempre os inclui.
         }
         loadTalk();
+        loadMoments();
+    }
+
+    private void loadMoments() {
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(getContext().getAssets().open("frames/moments.txt"), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) {
+                String[] c = line.split("\t", -1);
+                if (c.length < 6) continue;
+                Moment m = new Moment();
+                m.name = c[0];
+                m.w = Integer.parseInt(c[1]);
+                m.h = Integer.parseInt(c[2]);
+                m.count = Integer.parseInt(c[3]);
+                m.fps = Math.max(1, Integer.parseInt(c[4]));
+                m.loops = Math.max(1, Integer.parseInt(c[5]));
+                m.label = momentLabel(m.name);
+                moments.put(m.name, m);
+            }
+            r.close();
+        } catch (Exception e) {
+            // sem momentos: ela só não faz as animações de corpo inteiro
+        }
+    }
+
+    private static String momentLabel(String n) {
+        if (n.equals("dance")) return "Dançando";
+        if (n.equals("coffee")) return "Cafezinho";
+        if (n.equals("game")) return "Jogando";
+        if (n.equals("read")) return "Lendo";
+        if (n.equals("stretch")) return "Espreguiçando";
+        if (n.equals("wave")) return "Acenando";
+        return n;
+    }
+
+    private static float ease(float x) {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+    }
+
+    /** Começa um momento (some o rosto, aparece o corpo inteiro). false = não dá agora. */
+    private boolean playMoment(String name, long now) {
+        Moment m = moments.get(name);
+        if (m == null || moment != null || sleeping || talking || holdUntil > now) return false;
+        if (!name.equals(momentBmpName)) {
+            if (momentBmp != null) momentBmp.recycle();
+            momentBmp = null;
+            momentBmpName = null;
+            try {
+                momentBmp = asset("frames/moment_" + name + ".png");
+            } catch (Throwable e) {
+                return false; // sem memória ou sem a imagem: fica sem o momento
+            }
+            if (momentBmp == null) return false;
+            momentBmpName = name;
+        }
+        moment = m;
+        momentStart = now;
+        momentLeaveAt = now + SWAP_MS + (long) m.count * m.loops * 1000L / m.fps;
+        particles.clear();
+        return true;
+    }
+
+    /** Volta ao rosto antes da hora (chegou algo mais importante). */
+    private void stopMoment(long now) {
+        pendingMoment = null;
+        if (moment == null) return;
+        if (now < momentStart + SWAP_MS) { endMoment(); return; } // ainda nem tinha trocado
+        if (now < momentLeaveAt) momentLeaveAt = now;
+    }
+
+    private void endMoment() {
+        moment = null;
+        changedAt = SystemClock.uptimeMillis();
+        prev = null;
+    }
+
+    /** Pedido do PC (GET /moment?name=dance). Na thread da interface. */
+    public boolean requestMoment(String name) {
+        long now = SystemClock.uptimeMillis();
+        if (sleeping) { // pedir um momento acorda
+            sleeping = false;
+            lastActivityAt = now;
+            text = baseText = "Oi!";
+            detail = baseDetail = "";
+            baseEmo = "neutro";
+            setEmotion("neutro", 1);
+        }
+        return playMoment(name, now);
+    }
+
+    private void scheduleMoment(String name, long at) {
+        if (!moments.containsKey(name)) return;
+        pendingMoment = name;
+        pendingMomentAt = at;
+    }
+
+    private void drawMomentFrame(Canvas c, long now) {
+        if (momentBmp == null) return;
+        Moment m = moment;
+        int i = (int) (((now - momentStart - SWAP_MS) * m.fps / 1000) % m.count);
+        if (i < 0) i = 0;
+        src.set(i * m.w, 0, (i + 1) * m.w, m.h);
+        dst.set(card);
+        bmpPaint.setAlpha(255);
+        c.drawBitmap(momentBmp, src, dst, bmpPaint);
     }
 
     /** GIF guardado da última vez (o app abre de novo com o mesmo quadrinho). */
@@ -339,7 +466,18 @@ public class SavaView extends View {
         long now = SystemClock.uptimeMillis();
         lastEventAt = now;
         lastActivityAt = now;
+        boolean wasSleeping = sleeping;
         sleeping = false;
+        idleMomentDone = false;
+        boolean fromClaudeCode = src != null && src.startsWith("Claude Code");
+        if (hold > 0 || talk) {
+            stopMoment(now); // alerta, notificação, música ou resposta chegando: volta ao rosto
+        } else if (wasSleeping) {
+            scheduleMoment("stretch", now + 700); // acorda e se espreguiça
+        } else if (a >= 3 && !fromClaudeCode && emo != null
+                && (emo.equals("feliz") || emo.equals("empolgada") || emo.equals("apaixonada") || emo.equals("orgulhosa"))) {
+            scheduleMoment("dance", now + 1500); // resposta bem feliz da extensão: comemora dançando
+        }
         String t = newText != null ? newText : text;
         String d = newDetail != null ? newDetail : (newText != null ? "" : detail);
         String s = src != null ? src : source;
@@ -392,11 +530,14 @@ public class SavaView extends View {
         heavyApps = apps(s.get("apps"));
         ramDetail = pair(s.get("ramUsed"), s.get("ramTotal"));
         vramDetail = pair(s.get("vramUsed"), s.get("vramTotal"));
+        long now = SystemClock.uptimeMillis();
         if (statsAt == 0 && lastEventAt == 0 && holdUntil == 0) { // primeiro sinal do PC: sai do "Conecte o cabo"
             text = baseText = "Conectada ao PC";
             detail = baseDetail = "Esperando algo acontecer…";
         }
-        statsAt = SystemClock.uptimeMillis();
+        // O PC voltou (ligou, ou o cabo foi reconectado) depois de um tempo fora: ela acena.
+        if ((statsAt == 0 || now - statsAt > AWAY_MS) && !sleeping) scheduleMoment("wave", now + 1000);
+        statsAt = now;
     }
 
     private static long num(Map<String, String> s, String k) {
@@ -485,6 +626,21 @@ public class SavaView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (e.getAction() == MotionEvent.ACTION_DOWN) {
+            long tnow = SystemClock.uptimeMillis();
+            idleMomentDone = false;
+            if (sleeping && holdUntil == 0) {
+                // acordou com o toque: espreguiça
+                sleeping = false;
+                lastActivityAt = tnow;
+                text = baseText = "Bom dia!";
+                detail = baseDetail = "";
+                baseEmo = "neutro";
+                setEmotion("neutro", 1);
+                playMoment("stretch", tnow);
+                invalidate();
+                return true;
+            }
+            stopMoment(tnow);
             String[] emos = {"feliz", "piscadinha", "provocar", "vergonha", "apaixonada", "surpresa"};
             String[] lines = {"Ei! Isso faz cócegas!", "Oi, oi!", "Tá me cutucando, é?", "A-ah… oi.",
                     "Também gosto de você!", "Ai! Que susto!"};
@@ -521,6 +677,23 @@ public class SavaView extends View {
             setEmotion(baseEmo, 1);
         }
         if (talking && now - lastActivityAt > IDLE_MS) talking = baseTalking = false; // resposta parou sem aviso
+
+        // momentos: o agendado (acordar, PC voltou, comemoração) e um por período parado
+        if (pendingMoment != null && now >= pendingMomentAt) {
+            String p = pendingMoment;
+            pendingMoment = null;
+            playMoment(p, now);
+        }
+        if (moment == null && !idleMomentDone && !sleeping && holdUntil == 0 && !talking
+                && now - lastActivityAt > MOMENT_IDLE_MS) {
+            idleMomentDone = true;
+            ArrayList<String> list = new ArrayList<String>();
+            for (String n : IDLE_MOMENTS) if (moments.containsKey(n) && !n.equals(lastIdleMoment)) list.add(n);
+            if (!list.isEmpty()) {
+                lastIdleMoment = list.get(rnd.nextInt(list.size()));
+                playMoment(lastIdleMoment, now);
+            }
+        }
         if (holdUntil == 0 && !sleeping) {
             long idle = now - lastActivityAt;
             if (idle > SLEEP_MS) {
@@ -571,8 +744,48 @@ public class SavaView extends View {
         card.set(cx - S / 2, bottom - S, cx + S / 2, bottom);
         float k = S / 140f; // a extensão usa ~140 px; os movimentos em px são escalados por k
 
+        float panelX = card.right + 34 * u; // o painel não se mexe quando o cartão estreita no momento
+
+        // Momento de corpo inteiro: o rosto encolhe e some, o cartão fica mais alto que largo
+        // (proporção do quadro do momento) e a animação toca; no fim, volta o rosto do mesmo jeito.
+        float swapK = 1f; // 1 = normal; < 1 = encolhido e transparente (troca rosto <-> corpo inteiro)
+        boolean showMoment = false;
+        if (moment != null) {
+            long swapIn = momentStart + SWAP_MS;
+            if (now >= momentLeaveAt + 2 * SWAP_MS) {
+                endMoment();
+            } else if (now < swapIn) {
+                swapK = 1 - ease((now - momentStart) / (float) SWAP_MS);
+            } else if (now < momentLeaveAt) {
+                showMoment = true;
+                swapK = ease(Math.min(1f, (now - swapIn) / (float) SWAP_MS));
+            } else if (now < momentLeaveAt + SWAP_MS) {
+                showMoment = true;
+                swapK = 1 - ease((now - momentLeaveAt) / (float) SWAP_MS);
+            } else {
+                swapK = ease((now - momentLeaveAt - SWAP_MS) / (float) SWAP_MS);
+            }
+        }
+        if (showMoment) {
+            float mw = S * moment.w / moment.h;
+            card.set(cx - mw / 2, bottom - S, cx + mw / 2, bottom);
+        }
+
         float t = now - changedAt;
-        computeMotion(cur != null ? cur.motion : "", t, intensity, k, now);
+        if (moment != null) {
+            tf[0] = tf[1] = tf[4] = 0;
+            tf[2] = tf[3] = 1;
+        } else {
+            computeMotion(cur != null ? cur.motion : "", t, intensity, k, now);
+        }
+
+        int layer = -1;
+        if (swapK < 1f) {
+            // como o "fading" da extensão: some encolhendo (até 72%) a partir do centro do cartão
+            float sc = .72f + .28f * swapK;
+            layer = c.saveLayerAlpha(0, 0, w, h, (int) (255 * Math.max(0, swapK)), Canvas.ALL_SAVE_FLAG);
+            c.scale(sc, sc, card.centerX(), card.centerY());
+        }
 
         c.save();
         c.translate(cx + tf[0], bottom + tf[1]);
@@ -591,9 +804,13 @@ public class SavaView extends View {
         fill.setColor(0xff3b98a2);
         c.drawRect(card, fill);
         float fade = Math.min(1f, t / (float) FADE_MS);
-        if (prev != null && fade < 1f) drawFrame(c, prev, 255);
-        if (cur != null) drawFrame(c, cur, (int) (255 * (prev != null ? fade : 1f)));
-        if (cur != null) drawMouth(c, cur.id, now, (int) (255 * (prev != null ? fade : 1f)));
+        if (showMoment) {
+            drawMomentFrame(c, now);
+        } else {
+            if (prev != null && fade < 1f) drawFrame(c, prev, 255);
+            if (cur != null) drawFrame(c, cur, (int) (255 * (prev != null ? fade : 1f)));
+            if (cur != null && moment == null) drawMouth(c, cur.id, now, (int) (255 * (prev != null ? fade : 1f)));
+        }
         if (fade >= 1f) prev = null;
         c.restore();
 
@@ -601,10 +818,11 @@ public class SavaView extends View {
         stroke.setColor(0x2effffff);
         c.drawRoundRect(card, r, r, stroke);
 
-        updateParticles(c, now, dt, S);
+        if (moment == null) updateParticles(c, now, dt, S);
         c.restore();
+        if (layer >= 0) c.restoreToCount(layer);
 
-        drawPanel(c, w, h, u, card.right + 34 * u, now);
+        drawPanel(c, w, h, u, panelX, now);
         drawGlow(c, w, h, u, now);
 
         if (running) postInvalidateDelayed(33);
@@ -698,7 +916,7 @@ public class SavaView extends View {
         // relógio e, ao lado, o nome da expressão
         String hhmm = clock.format(new Date());
         c.drawText(hhmm, x, clockY, clockPaint);
-        String label = cur != null ? cur.label : "";
+        String label = moment != null ? moment.label : (cur != null ? cur.label : "");
         float px = x + clockPaint.measureText(hhmm) + 16 * u;
         float lw = smallPaint.measureText(label);
         if (px + lw + 24 * u <= x + pw) {

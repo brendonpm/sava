@@ -80,6 +80,22 @@ foreach ($prop in $json.frames.PSObject.Properties) {
 }
 [IO.File]::WriteAllLines((Join-Path $Out 'index.txt'), $lines, (New-Object Text.UTF8Encoding($false)))
 
+# Momentos de corpo inteiro (dança, café...): as tiras já são PNG, só são copiadas.
+# moments.txt: nome, largura e altura do quadro, quantos quadros, quadros por segundo, voltas.
+$ml = New-Object System.Collections.Generic.List[string]
+if ($json.moments) {
+  foreach ($p in $json.moments.PSObject.Properties) {
+    $m = $p.Value
+    $srcPath = Join-Path $Pack $m.sheet
+    if (-not (Test-Path $srcPath)) { continue }
+    $img = [System.Drawing.Image]::FromFile($srcPath)
+    $img.Save((Join-Path $Out "moment_$($p.Name).png"), [System.Drawing.Imaging.ImageFormat]::Png)  # regrava em PNG simples
+    $img.Dispose()
+    $ml.Add("$($p.Name)`t$($m.frame[0])`t$($m.frame[1])`t$($m.count)`t$($m.fps)`t$($m.loops)")
+  }
+}
+[IO.File]::WriteAllLines((Join-Path $Out 'moments.txt'), $ml, (New-Object Text.UTF8Encoding($false)))
+
 # Fala (como no avatar.js): recortes da boca aberta (de cada quadro em talk.from) e da boca fechada
 # (talk.closedFrom), colados por cima do rosto enquanto ela responde. Saída: talk_open_<id>.png,
 # talk_closed.png e talk.txt (rect, from, closedFor, skip).

@@ -25,6 +25,7 @@ import java.util.Map;
  *     hold   ms até voltar sozinha para "neutro" (0 = fica)
  *     a      intensidade do movimento, 1 a 3
  *     talk   1 = está falando (respondendo): a boca abre e fecha, como na extensão
+ *   GET /moment?name=dance   toca um momento de corpo inteiro (dance, coffee, game, read, stretch, wave)
  *   POST /gif?w=96&h=80&n=40&cols=8&d=30,30,...   corpo = folha PNG com os quadros do GIF em grade
  *                (convertida no PC pela bandeja, "Atualizar GIF"); corpo vazio = tira o quadrinho
  */
@@ -137,6 +138,15 @@ public class CommandServer extends Thread {
             view.post(new Runnable() {
                 public void run() {
                     view.applyStats(stats);
+                }
+            });
+            body = "ok";
+        } else if ("/moment".equals(path)) {
+            // Momento de corpo inteiro agora: /moment?name=dance (dance, coffee, game, read, stretch, wave)
+            final String name = q.get("name") != null ? q.get("name") : "dance";
+            view.post(new Runnable() {
+                public void run() {
+                    view.requestMoment(name);
                 }
             });
             body = "ok";
