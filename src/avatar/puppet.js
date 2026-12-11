@@ -11,6 +11,8 @@
     return t * t * (3 - 2 * t);
   };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // saturação suave e barata (parecida com tanh): ~u perto de 0, chega em ±1 com derivada 0 em |u| = 1.5
+  const soft = (u) => (u >= 1.5 ? 1 : u <= -1.5 ? -1 : u - (4 / 27) * u * u * u);
 
   class Puppet {
     constructor(size = 256) {
@@ -43,8 +45,8 @@
         case 'shiver': this.shiverUntil = performance.now() + 700; break;
         case 'shrink': this.pose = { x: 0, y: 0.35 + 0.1 * a, z: 0, body: 2 * a }; break;
         case 'sink': this.pose = { x: 0, y: 0.45 + 0.1 * a, z: 0, body: 2 + a }; break;
-        case 'tilt': this.pose = { x: 0.15, y: 0, z: 3 + 1.5 * a, body: 0 }; p.angleZ.v += 40; break;
-        case 'tiltLeft': this.pose = { x: -0.15, y: 0, z: -(3 + 1.5 * a), body: 0 }; p.angleZ.v -= 40; break;
+        case 'tilt': this.pose = { x: 0.15, y: 0, z: 2.5 + a, body: 0 }; p.angleZ.v += 30; break;
+        case 'tiltLeft': this.pose = { x: -0.15, y: 0, z: -(2.5 + a), body: 0 }; p.angleZ.v -= 30; break;
         case 'puff': this.pose = { x: 0, y: -0.3, z: 0, body: -1 - a }; p.bodyY.v -= 80; break;
       }
     }
@@ -73,7 +75,7 @@
       const pose = this.pose;
       p.angleX.target = clamp(lx + pose.x, -1, 1);
       p.angleY.target = clamp(ly + pose.y + (s.talking ? Math.sin(now / 160) * 0.12 : 0), -1, 1);
-      p.angleZ.target = -lx * ly * 6 + pose.z + (s.sleeping ? 5 : Math.sin(now / 2300) * 1.5);
+      p.angleZ.target = clamp(-lx * ly * 3.5 + pose.z + (s.sleeping ? 4 : Math.sin(now / 2300) * 1.2), -6, 6);
       p.bodyY.target = pose.body;
       p.hairLag.target = p.angleX.x * 9;
       if (now < this.shiverUntil) p.angleX.x += (Math.random() - 0.5) * 0.06;
@@ -98,29 +100,36 @@
       const lag = p.hairLag.x - ax * 9; // quanto o cabelo ficou para trás
       const PX = S / 2, PY = S * 0.906; // pescoço
       const k = S / 256;
-      for (let y = 0; y < S; y++) {
+      // A moldura é uma janela: a arte inteira anda atrás dela (nada fica pregado na borda). Para isso a vista
+      // mostra a arte com um leve zoom, sobrando uma margem M de arte escondida em volta. Perto da borda o
+      // deslocamento é limitado com suavidade (L cresce devagar para dentro), então nunca se lê fora da arte
+      // e não aparece a faixa esticada de quando as bordas ficavam presas.
+      const M = 12 * k, Z = S / (S - 2 * M), C = (S - 1) / 2;
+      for (let Y = 0; Y < S; Y++) {
+        const y = C + (Y - C) / Z;
         const wh = 1 - smooth(192 * k, 240 * k, y); // peso da cabeça (some no pescoço)
         const ty = -br * (1.2 + 0.8 * (1 - wh)) * k + body * (0.5 + 0.5 * wh) * 0.6;
         const cos = Math.cos(-az * wh), sin = Math.sin(-az * wh);
         const hairV = smooth(96 * k, 250 * k, y);
         const wave = Math.sin(t * 2.1 - y * 0.03 / k) * 1.4 * k;
         const bumpY = Math.max(0, 1 - ((y - 120 * k) / (130 * k)) ** 2);
-        const ey = smooth(0, 28 * k, y);
-        for (let x = 0; x < S; x++) {
+        const dy = Math.min(Y, S - 1 - Y);
+        for (let X = 0; X < S; X++) {
+          const x = C + (X - C) / Z;
           // desfaz, na ordem inversa: corpo, giro da cabeça, virada, cabelo
           const qx = x - PX - hx * wh * k, qy = y - ty - PY - hy * wh * k;
           let sx = cos * qx - sin * qy + PX, sy = sin * qx + cos * qy + PY;
           sx -= ax * 6 * k * Math.max(0, 1 - ((sx - PX) / (140 * k)) ** 2) * wh;
           sy -= ay * 5 * k * bumpY * wh;
-          // a arte é cortada pela moldura: perto das bordas a deformação some, senão a mecha cortada estica
-          const ew = smooth(0, 36 * k, x) * smooth(S, S - 36 * k, x) * ey;
-          sx = x + (sx - x) * ew;
-          sy = y + (sy - y) * ew;
           const side = Math.max(1 - smooth(40 * k, 84 * k, sx), smooth(172 * k, 216 * k, sx));
           sx -= (wave + lag * 0.6 * k) * side * hairV;
+          // limite suave do deslocamento: M na borda, crescendo devagar para dentro
+          const L = M + 0.45 * Math.min(X, S - 1 - X, dy);
+          sx = x + L * soft((sx - x) / L);
+          sy = y + L * soft((sy - y) / L);
           const ix = sx < 0 ? 0 : sx > S - 1 ? S - 1 : (sx + 0.5) | 0;
           const iy = sy < 0 ? 0 : sy > S - 1 ? S - 1 : (sy + 0.5) | 0;
-          o32[y * S + x] = s32[iy * S + ix];
+          o32[Y * S + X] = s32[iy * S + ix];
         }
       }
     }
